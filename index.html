@@ -809,9 +809,9 @@ function applyEv(s) {
     else if (e[0] === "m") { const h = party.find(q => q.id === e[1]); if (h) mealFx(h, e[2], null); }
   }
 }
-function grantMine(g) { for (const k in g) lootPend[k] = (lootPend[k] || 0) + g[k]; showLoot(); }
+function grantMine(g) { for (const k in g) { lootPend[k] = (lootPend[k] || 0) + g[k]; lootTot[k] = (lootTot[k] || 0) + g[k]; } showLoot(); }
 function showLoot() { if (!me) return; for (const k of ["xp","gold","wood","stone","fish","mana"]) $(k).textContent = fmt(Math.max(0, (me[k] || 0) - (pend[k] || 0) + (lootPend[k] || 0))); }
-function addLoot(kind, n) { lootPend[kind] += n; showLoot(); const q = P(0, .83); float(q.x + (Math.random()-.5)*60, q.y - 110*q.s, "+" + n + " " + kind, "#fde68a"); }
+function addLoot(kind, n) { lootPend[kind] += n; lootTot[kind] = (lootTot[kind] || 0) + n; showLoot(); const q = P(0, .83); float(q.x + (Math.random()-.5)*60, q.y - 110*q.s, "+" + n + " " + kind, "#fde68a"); }
 async function flushLoot() { if (!creds) return; const c = (k, m) => Math.min(lootPend[k] || 0, m), g = { xp:c("xp",500), stone:c("stone",25), wood:c("wood",25), fish:c("fish",25), mana:c("mana",25) }; if (!(g.xp || g.stone || g.wood || g.fish || g.mana)) return; try { const r = await rpc("idle_grant", { p_id:creds.id, p_secret:creds.secret, p_xp:g.xp, p_stone:g.stone, p_wood:g.wood, p_fish:g.fish, p_mana:g.mana }); for (const k in g) lootPend[k] -= g[k]; render(r); } catch (e) {} }
 setInterval(flushLoot, 10000);
 async function flushSpend() {
@@ -828,6 +828,7 @@ let ultCd = 40;
 function startUlt(h) {
   const key = h.sp || DEFAULT_SPIRIT[h.cls] || "owl"; if (!ULT[key]) return false;
   ultCd = Math.max(20, 50 - stage);
+  ultCount++;
   ult = { key, name:(h.cls === "healer" ? "SPIRIT BLOOM" : ULT[key].n), who:h.tag || "", cls:h.cls, t:0, fired:false, h };
   pushEv(["u", h.id, key, h.tag || "", h.cls]); return true;
 }
@@ -921,7 +922,7 @@ function step(dt) {
       fx.push({ type:"hit", x:q.x, y:q.y-30*q.s, life:.2 });
     }
   }
-  const dead = mons.filter(m => m.hp <= 0); for (const m of dead) { if (!m.epic) { const kd = ["stone","wood","fish","mana"][Math.floor(Math.random()*4)], nn = m.boss ? 5 : 1 + (stage >= 10 && Math.random() < .5 ? 1 : 0); addLoot(kd, nn); pushEv(["l", kd, nn]); } const q = P(m.lane, m.z); fx.push({ type:"puff", x:q.x, y:q.y-20*q.s*m.size, s:q.s*m.size, life:.4 }); }
+  const dead = mons.filter(m => m.hp <= 0); killsTot += dead.length; for (const m of dead) { if (!m.epic) { const kd = ["stone","wood","fish","mana"][Math.floor(Math.random()*4)], nn = m.boss ? 5 : 1 + (stage >= 10 && Math.random() < .5 ? 1 : 0); addLoot(kd, nn); pushEv(["l", kd, nn]); } const q = P(m.lane, m.z); fx.push({ type:"puff", x:q.x, y:q.y-20*q.s*m.size, s:q.s*m.size, life:.4 }); }
   const wasBoss = dead.some(m => m.boss), wasEpic = dead.some(m => m.epic), wasPatch = dead.some(m => m.patch);
   if (wasPatch) { patchDown = true; saveNotes(); banner = { txt:"PATCH IS DEFEATED! The last note is yours.", life:4 }; pushEv(["pd"]); }
   else if (wasBoss && (wasEpic || Math.random() < .3)) { foundNote(); pushEv(["n"]); } const before = mons.length; mons = mons.filter(m => m.hp > 0);
@@ -942,7 +943,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v20 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v21 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -995,7 +996,31 @@ function draw() {
   if (banner) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(0,168,W,38); ctx.fillStyle = "#fde68a"; ctx.font = "bold 19px system-ui"; ctx.textAlign = "center"; ctx.fillText(banner.txt, W/2, 194); }
 }
 let last = 0;
-function loop(ts) { const dt = Math.min(.05, (ts-last)/1000 || 0); last = ts; if (!document.hidden) { step(dt); draw(); } requestAnimationFrame(loop); }
+let ff = null, killsTot = 0, ultCount = 0, lootTot = {}, lastTick = parseInt(localStorage.getItem("pn_last_active") || "0", 10) || Date.now(), lastSave = 0;
+function ffBegin(sec) { if (ff || !lead || sec < 20) return; const total = Math.min(sec, 1800); ff = { left:total, total, away:sec, s0:stage, n0:notesN, u0:ultCount, k0:killsTot, l0:Object.assign({}, lootTot) }; }
+function ffEnd() {
+  const f = ff; ff = null; ult = null; if (!f) return;
+  const m = Math.round(f.away/60), away = m >= 60 ? Math.floor(m/60) + "h " + (m%60) + "m" : Math.max(1, m) + "m", parts = [];
+  const ds = stage - f.s0, dk = killsTot - f.k0; if (ds > 0) parts.push("+" + ds + " stage" + (ds > 1 ? "s" : "")); else if (ds < 0) parts.push(ds + " stages"); if (dk > 0) parts.push(dk + " defeated");
+  for (const k of ["xp","wood","stone","fish","mana"]) { const d = (lootTot[k] || 0) - (f.l0[k] || 0); if (d > 0) parts.push("+" + d + " " + k); }
+  if (ultCount > f.u0) parts.push((ultCount - f.u0) + " ultimate" + (ultCount - f.u0 > 1 ? "s" : "")); if (notesN > f.n0) parts.push((notesN - f.n0) + " new note" + (notesN - f.n0 > 1 ? "s" : ""));
+  banner = { txt:"Welcome back!", life:3 };
+  try { $("toast").style.display = "block"; $("toast").textContent = "While you were away (" + away + "): " + (parts.length ? parts.join(", ") : "all quiet"); } catch (e) {}
+}
+function drawFF() {
+  if (!ff) return; const p = 1 - ff.left/ff.total; ctx.save(); ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.85)";
+  ctx.font = "bold 13px system-ui"; ctx.fillStyle = "#bae6fd"; const y = Math.round(H*.2); ctx.strokeText("CATCHING UP  ·  100x", W/2, y); ctx.fillText("CATCHING UP  ·  100x", W/2, y);
+  ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(W/2 - 80, y + 8, 160, 5); ctx.fillStyle = "#7dd3fc"; ctx.fillRect(W/2 - 80, y + 8, 160*p, 5); ctx.restore();
+}
+function loop(ts) {
+  const dt = Math.min(.05, (ts-last)/1000 || 0); last = ts;
+  if (!document.hidden) {
+    if (me && party.length) { const now = Date.now(); if (!ff) ffBegin((now - lastTick)/1000); lastTick = now; if (now - lastSave > 4000) { lastSave = now; try { localStorage.setItem("pn_last_active", String(now)); } catch (e) {} } }
+    if (ff) { for (let i = 0; i < 32 && ff && ff.left > 0; i++) { step(.05); ff.left -= .05; if (ult && ult.h) { ult.t = 1; ultStep(0); } ult = null; } if (ff && ff.left <= 0) ffEnd(); draw(); drawFF(); }
+    else { step(dt); draw(); }
+  }
+  requestAnimationFrame(loop);
+}
 buildParty(); spawn(); requestAnimationFrame(loop);
 
 /* ---------- game state / UI ---------- */

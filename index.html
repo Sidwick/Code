@@ -109,6 +109,16 @@
     <div id="err"></div>
   </div>
 </main>
+<div id="welcome" style="display:none;position:fixed;inset:0;z-index:30;background:rgba(14,10,7,.96);align-items:center;justify-content:center;padding:20px">
+  <div style="max-width:340px;width:100%;text-align:center">
+    <div style="font:700 28px Georgia,serif;color:var(--gold2)">Patch Notez!</div>
+    <div style="color:var(--dim);margin:2px 0 22px">Epic Idle MMORPG</div>
+    <button id="wNew" style="width:100%;padding:16px;font-size:16px;background:linear-gradient(#f6cf6a,#d9a21f);color:#2a1b06;flex:none">Start a new hero</button>
+    <div style="color:var(--dim);margin:18px 0 8px;font-size:13px">Already have a hero? Paste your hero code.</div>
+    <div class="seg" style="padding:4px"><input id="wIn" placeholder="PN-..." style="flex:1;min-width:0;background:transparent;border:0;color:var(--text);font:13px monospace;padding:8px"><button id="wRestore" style="flex:none;padding:10px 14px">Restore</button></div>
+    <div id="wMsg" style="color:#fca5a5;font-size:12px;min-height:16px;margin-top:8px"></div>
+  </div>
+</div>
 <div id="scrim"></div>
 <div class="pn left" id="pHero">
   <h3>Your hero</h3>
@@ -885,7 +895,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v8 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v9 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -978,6 +988,11 @@ async function idbSet(k, v) { try { const db = await idbOpen(); await new Promis
 async function idbGet(k) { try { const db = await idbOpen(); return await new Promise(r => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); } catch (e) { return null; } }
 function heroCode(c) { return "PN-" + btoa(JSON.stringify({ id:c.id, secret:c.secret })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 function parseHeroCode(t) { try { t = (t || "").trim().replace(/^PN-/, "").replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; const o = JSON.parse(atob(t)); return o && o.id && (o.secret || o.sec) ? { id:o.id, secret:o.secret || o.sec } : null; } catch (e) { return null; } }
+function welcomeChoice() { return new Promise(res => {
+  const w = $("welcome"); w.style.display = "flex";
+  $("wNew").onclick = () => { w.style.display = "none"; res(null); };
+  $("wRestore").onclick = async () => { const c = parseHeroCode($("wIn").value); if (!c) { $("wMsg").textContent = "That code does not look right."; return; } try { await rpc("idle_get_player", { p_id:c.id, p_secret:c.secret }); w.style.display = "none"; res(c); } catch (e) { $("wMsg").textContent = "No hero found for that code."; } };
+}); }
 async function start() {
   creds = null;
   try { creds = JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) {}
@@ -985,6 +1000,7 @@ async function start() {
   if (!creds) { const v = await idbGet("creds"); if (v && v.id) creds = v; }
   if (!creds) { try { const m = location.hash.match(/hero=([^&]+)/); if (m) creds = JSON.parse(decodeURIComponent(m[1])); } catch (e) {} }
   try {
+    if (!creds) { const rc = await welcomeChoice(); if (rc) creds = rc; }
     if (!creds) { const secret = randomSecret(); const g = await rpc("idle_create_guest", { p_secret:secret, p_class:"auto" }); creds = { id:g.id, secret }; }
     if (creds) { const j = JSON.stringify(creds);
       try { localStorage.setItem(LS, j); } catch (e) {}
@@ -993,7 +1009,10 @@ async function start() {
       idbSet("creds", creds); const hc = $("hcode"); if (hc) hc.value = heroCode(creds); }
     render(await rpc("idle_get_player", { p_id:creds.id, p_secret:creds.secret }));
     buildParty(true); pollMates();
-  } catch (e) { $("pname").textContent = "Couldn't load"; $("err").textContent = e.message; }
+  } catch (e) {
+    if (/unknown player/i.test(e.message || "")) { try { localStorage.removeItem(LS); } catch (x) {} try { document.cookie = "idle_hero=; max-age=0; path=/"; } catch (x) {} await idbSet("creds", null); try { history.replaceState(null, "", location.pathname + location.search); } catch (x) {} creds = null; return start(); }
+    $("pname").textContent = "Couldn't load"; $("err").textContent = e.message;
+  }
 }
 document.querySelectorAll("#tasks button").forEach(b => b.onclick = () => guard(() => rpc("idle_set_task", { p_id:creds.id, p_secret:creds.secret, p_task:b.dataset.t })));
 document.querySelectorAll("#classes button").forEach(b => b.onclick = () => guard(() => rpc("idle_set_class", { p_id:creds.id, p_secret:creds.secret, p_class:b.dataset.c })));

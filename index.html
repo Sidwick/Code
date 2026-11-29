@@ -829,35 +829,73 @@ function startUlt(h) {
   const key = h.sp || DEFAULT_SPIRIT[h.cls] || "owl"; if (!ULT[key]) return false;
   ultCd = Math.max(20, 50 - stage);
   ultCount++;
-  ult = { key, name:(h.cls === "healer" ? "SPIRIT BLOOM" : ULT[key].n), who:h.tag || "", cls:h.cls, t:0, fired:false, h };
+  ult = { key, name:(h.cls === "healer" ? "SPIRIT BLOOM" : ULT[key].n), who:h.tag || "", cls:h.cls, t:0, fired:false, h, hits:0 };
   pushEv(["u", h.id, key, h.tag || "", h.cls]); return true;
+}
+const UT_FIRE = 1.35, UT_END = 3.3, rnd = i => { const x = Math.sin(i*127.1 + 311.7)*43758.5453; return x - Math.floor(x); };
+function ultStrike(h, k, last) {
+  const cl = h.cls, base = CL[cl].atk*(h.comp ? .6 : 1)*(h.atkM||1), mult = k || ({ tank:3, damage:9, archer:6, mage:8, healer:2 }[cl] || 6);
+  const dmg = (m, kk) => { const v = Math.max(1, Math.round(base*kk*(.9 + Math.random()*.2)*(m.patch ? patchMult() : 1))); m.hp -= v; m.flash = .35; m.shake = 10; const q = P(m.lane, m.z); float(q.x + (Math.random()-.5)*30, q.y-70*q.s*m.size - Math.random()*14, "-" + v + (k ? "" : "!!"), "#fff7ae"); };
+  const liveM = mons.filter(m => m.hp > 0 && m.z > .3);
+  for (const m of liveM) { dmg(m, mult); if (last && cl === "tank") { m.stun = (m.boss || m.epic) ? 2.5 : 4.5; const q = P(m.lane, m.z); float(q.x, q.y-92*q.s*m.size, "STUNNED", "#7dd3fc"); } }
+  if (last && cl === "archer") { const f = front(); if (f && f.hp > 0) dmg(f, 6); }
+  if (last && cl === "healer") for (const a of party) { if (a.ghost) continue; a.hp = a.max; const q = P(a.lane, a.z); float(q.x, q.y-78*q.s, "FULL", "#6ee7b7"); fx.push({ type:"aura", x:q.x, y:q.y, s:q.s, life:1.1, max:1.1, col:"110,231,183" }); }
 }
 function ultStep(dt) {
   if (ultCd > 0) ultCd -= dt;
   if (!ult) return; ult.t += dt;
-  if (!ult.fired && ult.t > .95) {
-    ult.fired = true; camShake = Math.max(camShake, 16);
-    if (ult.h) { const h = ult.h, cl = h.cls, base = CL[cl].atk*(h.comp ? .6 : 1)*(h.atkM||1), mult = { tank:3, damage:9, archer:6, mage:8, healer:2 }[cl] || 6;
-      const dmg = (m, k) => { const v = Math.max(1, Math.round(base*k*(.9 + Math.random()*.2)*(m.patch ? patchMult() : 1))); m.hp -= v; m.flash = .35; m.shake = 10; const q = P(m.lane, m.z); float(q.x, q.y-70*q.s*m.size, "-" + v + "!!", "#fff7ae"); };
-      const liveM = mons.filter(m => m.hp > 0 && m.z > .3);
-      for (const m of liveM) { dmg(m, mult); if (cl === "tank") { m.stun = (m.boss || m.epic) ? 2.5 : 4.5; const q = P(m.lane, m.z); float(q.x, q.y-92*q.s*m.size, "STUNNED", "#7dd3fc"); } }
-      if (cl === "archer") { const f = front(); if (f && f.hp > 0) dmg(f, 6); }
-      if (cl === "healer") for (const a of party) { if (a.ghost) continue; a.hp = a.max; const q = P(a.lane, a.z); float(q.x, q.y-78*q.s, "FULL", "#6ee7b7"); fx.push({ type:"aura", x:q.x, y:q.y, s:q.s, life:1.1, max:1.1, col:"110,231,183" }); } } }
-  if (ult.t > 2.3) ult = null;
+  if (ult.h && ult.key === "monkey") { while (ult.hits < 8 && ult.t > 1.1 + ult.hits*.15) { ult.hits++; camShake = Math.max(camShake, 7); ultStrike(ult.h, 1.2, ult.hits === 8); } if (ult.hits >= 8) ult.fired = true; }
+  else if (!ult.fired && ult.t > UT_FIRE) { ult.fired = true; camShake = Math.max(camShake, 16); if (ult.h) ultStrike(ult.h, 0, true); }
+  if (ult.t > UT_END) ult = null;
 }
 function drawUlt() {
-  if (!ult) return; const k = ult.t, a = Math.min(1, k/.35)*Math.min(1, (2.3-k)/.5), col = ULT_COL[ult.cls] || "120,200,255", S = SPIRITS[ult.key] || SPIRITS.dragon;
+  if (!ult) return; const k = ult.t, cls = ult.cls, key = ult.key, col = ULT_COL[cls] || "120,200,255", S = SPIRITS[key] || SPIRITS.dragon;
+  const a = Math.min(1, k/.4)*Math.min(1, (UT_END - k)/.6), e = Math.max(0, Math.min(1, (k - 1.1)/1.4)), wu = Math.min(1, k/1.1), eo = 1 - Math.pow(1 - e, 3);
+  const cx = W/2, sc = Math.min(W/70, H/150), gy = H*.72;
+  const spr = (x, y, s2, al, fl, sw) => { ctx.save(); ctx.globalAlpha = al; ctx.translate(x, y); ctx.scale(s2*(fl || 1), s2); ctx.translate(0, -27); const fake = { ph:0, cls, sp:key, lift:0, hp:1, max:1, ghost:false }; try { animalSprite(fake, S, { sw:sw == null ? Math.sin(k*9)*3 : sw, wind:Math.sin(k*3)*2, swing:e > 0 ? 1 : 0 }); } catch (er) {} ctx.restore(); };
+  const glow = (x, y, r, c, al) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, "rgba(" + c + "," + al + ")"); g.addColorStop(1, "rgba(" + c + ",0)"); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r*2, r*2); };
+  const fire = (x, y, dir, len, spread, n, c1, c2, sp) => { ctx.save(); ctx.globalCompositeOperation = "lighter"; for (let i = 0; i < n; i++) { const u = ((k*(sp || 1.6) + rnd(i)) % 1), d = u*len, px = x + dir[0]*d + (rnd(i + 9) - .5)*d*spread, py = y + dir[1]*d + (rnd(i + 5) - .5)*d*spread; ctx.globalAlpha = (1 - u)*.55*Math.min(1, e*3); ctx.fillStyle = u < .35 ? c1 : c2; ctx.beginPath(); ctx.arc(px, py, 3 + u*13*sc/4, 0, Math.PI*2); ctx.fill(); } ctx.restore(); };
   ctx.save();
-  ctx.fillStyle = "rgba(3,8,22," + (.26*a) + ")"; ctx.fillRect(0, 0, W, H);
-  const cx = W/2, cy = H*.66, sc = Math.min(W/70, H/150)*(.86 + .14*Math.min(1, k/.5));
-  const g = ctx.createRadialGradient(cx, cy - 60*sc, 4, cx, cy - 60*sc, 150*sc); g.addColorStop(0, "rgba(" + col + "," + (.3*a) + ")"); g.addColorStop(1, "rgba(" + col + ",0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = a*(.36 + Math.sin(k*40)*.05);
-  ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(0, -27);
-  const fake = { ph:0, cls:ult.cls, sp:ult.key, lift:0, hp:1, max:1, ghost:false }; try { animalSprite(fake, S, { sw:Math.sin(k*9)*3, wind:Math.sin(k*3)*2, swing:k > .9 ? 1 : 0 }); } catch (e) {}
-  ctx.restore();
-  ctx.globalAlpha = a*.1; ctx.fillStyle = "rgba(" + col + ",1)"; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1.4);
-  ctx.globalAlpha = a; ctx.strokeStyle = "rgba(" + col + ",.8)"; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const r = ((k*1.2 + i/3) % 1); ctx.globalAlpha = a*(1 - r)*.7; ctx.beginPath(); ctx.ellipse(cx, cy + 6*sc, 20*sc + r*60*sc, 6*sc + r*16*sc, 0, 0, Math.PI*2); ctx.stroke(); }
-  if (k > .9) { const f = Math.max(0, 1 - (k - .9)/.5); ctx.globalAlpha = f*.45; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); const bm = Math.min(1, (k - .9)/.15); ctx.globalAlpha = Math.max(0, 1 - (k - .9)/1.0); const bg = ctx.createLinearGradient(0, cy, 0, 0); bg.addColorStop(0, "rgba(" + col + ",.9)"); bg.addColorStop(1, "rgba(255,255,255,.95)"); ctx.fillStyle = bg; ctx.fillRect(cx - 34*bm, 0, 68*bm, cy - 40*sc); }
+  ctx.fillStyle = "rgba(3,8,22," + (.24*a) + ")"; ctx.fillRect(0, 0, W, H);
+  glow(cx, H*.5, H*.5, col, .22*a);
+  const sk = Math.sin(k*40)*.04;
+  if (key === "elephant") {
+    const by = gy - Math.max(0, Math.sin(k*5))*8*wu; spr(cx, by, sc*(.8 + .12*wu), a*(.34 + sk), 1);
+    for (let i = 0; i < 7; i++) { const x = W*(.1 + .8*(i + .5)/7) + (rnd(i)-.5)*20, y = H*1.15 - eo*H*1.5 + (i%2)*46; if (e > 0 && e < 1) { spr(x, y, sc*.42, a*.36, 1, Math.sin(k*14 + i)*4); ctx.globalAlpha = a*.3; ctx.fillStyle = "rgba(225,205,160,.8)"; for (let j = 0; j < 4; j++) { ctx.beginPath(); ctx.arc(x + (rnd(i*4 + j)-.5)*40, y + 4 + j*8, 6 + j*3, 0, Math.PI*2); ctx.fill(); } } }
+    if (e > 0 && e < 1) camShake = Math.max(camShake, 6);
+  } else if (key === "dragon") {
+    const fy = gy - Math.min(1, wu)*H*.26 - Math.sin(k*3)*8, fx = cx + Math.sin(k*1.7)*26; spr(fx, fy, sc*(.78 - .18*e), a*(.34 + sk), 1);
+    if (e > 0) fire(fx, fy - 70*sc*.5, [0, -1], H*.5, .8, 90, "rgba(255,240,170,1)", "rgba(255,120,30,1)", 1.7);
+  } else if (key === "monkey") {
+    for (let i = 3; i >= 0; i--) { const x = cx + Math.sin(k*7 + i*1.6)*(i ? 70 : 20), y = gy - Math.abs(Math.sin(k*9 + i))*(30 + i*6); spr(x, y, sc*(.62 + (i ? 0 : .12)), a*(i ? .16 : .34), Math.sin(k*7 + i*1.6) > 0 ? 1 : -1, Math.sin(k*18 + i)*5); }
+    for (let j = 0; j < Math.min(8, ult.hits != null ? ult.hits : Math.max(0, Math.floor((k - 1.1)/.15))); j++) { const age = k - (1.1 + j*.15); if (age < 0 || age > .35) continue; const x = W*(.2 + rnd(j)*.6), y = H*(.3 + rnd(j + 3)*.22); ctx.save(); ctx.globalAlpha = a*(1 - age/.35)*.8; ctx.strokeStyle = "rgba(255,247,174,1)"; ctx.lineWidth = 3; for (let r = 0; r < 8; r++) { ctx.beginPath(); ctx.moveTo(x + Math.cos(r*.785)*6, y + Math.sin(r*.785)*6); ctx.lineTo(x + Math.cos(r*.785)*(18 + age*50), y + Math.sin(r*.785)*(18 + age*50)); ctx.stroke(); } ctx.restore(); }
+    const hn = Math.max(0, Math.min(8, Math.floor((k - 1.1)/.15) + 1)); if (hn > 0 && k < 2.8) { ctx.globalAlpha = a; ctx.font = "bold " + (22 + hn*3) + "px system-ui"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.fillStyle = "#fff7ae"; ctx.strokeText("x" + hn*3, cx + 90, H*.45); ctx.fillText("x" + hn*3, cx + 90, H*.45); }
+  } else if (key === "wolf") {
+    const mr = 46*Math.min(1, wu*1.2); glow(cx, H*.3, 120, "230,240,255", .4*a*wu); ctx.globalAlpha = a*.55; ctx.fillStyle = "#e8eefc"; ctx.beginPath(); ctx.arc(cx, H*.3, mr, 0, Math.PI*2); ctx.fill();
+    spr(cx, gy - 6, sc*(.8 + .06*Math.sin(k*6)), a*(.34 + sk), 1);
+    for (let i = 0; i < 4; i++) { const r = ((k*1.1 + i/4) % 1); if (e > 0) { ctx.globalAlpha = a*(1 - r)*.7; ctx.strokeStyle = "rgba(220,235,255,1)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(cx, H*.5, 30 + r*W*.7, 10 + r*H*.18, 0, 0, Math.PI*2); ctx.stroke(); } }
+  } else if (key === "tiger") {
+    const lg = Math.max(0, Math.min(1, (k - 1.0)/.35)), y = gy - lg*H*.2, s2 = sc*(.74 + lg*.55*(1 - e*.6));
+    spr(cx, y - Math.sin(Math.min(1, wu)*3)*0, s2, a*(.34 + sk), 1);
+    for (let i = 0; i < 3; i++) { const p = Math.max(0, Math.min(1, (e - i*.12)/.3)); if (p <= 0) continue; const x0 = W*(.12 + i*.28), y0 = H*.22, x1 = x0 + W*.42*p, y1 = y0 + H*.46*p; ctx.save(); ctx.globalAlpha = a*(1 - Math.max(0, e - .6)*2.2)*.85; ctx.lineCap = "round"; ctx.strokeStyle = "rgba(253,224,71,.9)"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
+  } else if (key === "fox") {
+    spr(cx, gy - 8, sc*.78, a*(.34 + sk), 1);
+    for (let i = 0; i < 9; i++) { const ang = k*3 + i*.7, r = (e > 0 ? 70 + eo*220 : 70)*sc/3, x = cx + Math.cos(ang)*r*1.2, y = (e > 0 ? gy - eo*H*.4 : gy - 50) + Math.sin(ang)*r*.35 - 30; glow(x, y, 26, "255,150,50", .55*a); }
+    if (e > 0) { fire(cx, gy - 60, [0, -1], H*.5, 1.6, 70, "rgba(255,230,150,1)", "rgba(255,90,20,1)", 1.4); ctx.save(); ctx.globalAlpha = a*(1 - e)*.5; ctx.strokeStyle = "rgba(255,170,70,1)"; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(cx, gy, 20 + eo*W*.6, 8 + eo*60, 0, 0, Math.PI*2); ctx.stroke(); ctx.restore(); }
+  } else if (key === "bear") {
+    const up = Math.min(1, wu*1.1), slam = e > 0 ? Math.max(0, 1 - e*6) : 1; const dy = (k < UT_FIRE ? -up*70*Math.min(1, (UT_FIRE - k)/.25 + .0) : 0), sx = sc*(.78 + (k < UT_FIRE ? .2*up : .1*slam));
+    spr(cx, gy + dy*(k < UT_FIRE ? 1 : slam), sx, a*(.34 + sk), 1);
+    if (e > 0) { camShake = Math.max(camShake, e < .4 ? 10 : 0); ctx.save(); ctx.globalAlpha = a*(1 - e)*.9; ctx.strokeStyle = "rgba(40,28,18,.9)"; ctx.lineWidth = 3; for (let i = 0; i < 9; i++) { const ang = -Math.PI + (i + .5)*Math.PI/9, len = Math.min(1, e*3)*W*.6*(.6 + rnd(i)*.5); ctx.beginPath(); ctx.moveTo(cx, gy); ctx.lineTo(cx + Math.cos(ang)*len, gy + Math.sin(ang)*len*.7 - 10); ctx.stroke(); } for (let i = 0; i < 14; i++) { const u = Math.min(1, e*1.6), x = cx + (rnd(i)-.5)*W*.8*u, y = gy - u*(60 + rnd(i + 3)*120) + u*u*120; ctx.fillStyle = "rgba(120,98,76,.9)"; ctx.fillRect(x, y, 6, 6); } ctx.restore(); }
+  } else {
+    const heal = cls === "healer";
+    spr(cx, gy - 10 - Math.sin(k*3)*5, sc*.78, a*(.34 + sk), 1);
+    if (!heal && e > 0) { const bw = 70*Math.min(1, e*4); const bg = ctx.createLinearGradient(0, 0, 0, gy); bg.addColorStop(0, "rgba(255,255,255," + (.7*a) + ")"); bg.addColorStop(1, "rgba(" + col + ",0)"); ctx.fillStyle = bg; ctx.fillRect(cx - bw/2, 0, bw, gy); }
+    for (let i = 0; i < 26; i++) { const u = ((k*.5 + rnd(i)) % 1), x = W*rnd(i + 11) + Math.sin(k*3 + i)*14, y = heal ? H*(1.02 - u*1.0) : u*H*.95; ctx.save(); ctx.globalAlpha = a*Math.sin(u*Math.PI)*.6; ctx.fillStyle = heal ? (i % 3 ? "rgba(110,231,183,1)" : "#fff") : "rgba(240,230,205,1)"; ctx.translate(x, y); ctx.rotate(k*2 + i); ctx.beginPath(); ctx.ellipse(0, 0, 3, 7, 0, 0, Math.PI*2); ctx.fill(); ctx.restore(); }
+    if (heal) for (let i = 0; i < 3; i++) { const r = ((k*.9 + i/3) % 1); ctx.globalAlpha = a*(1 - r)*.7; ctx.strokeStyle = "rgba(110,231,183,1)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(cx, gy, 20 + r*W*.7, 8 + r*70, 0, 0, Math.PI*2); ctx.stroke(); }
+    if (!heal && e > 0) { ctx.globalAlpha = a*(1 - e)*.8; ctx.strokeStyle = "rgba(255,255,255,1)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, H*.4, 20 + eo*W*.5, 0, Math.PI*2); ctx.stroke(); }
+  }
+  ctx.globalAlpha = a*.08; ctx.fillStyle = "rgba(" + col + ",1)"; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1.4);
+  if (k > UT_FIRE && k < UT_FIRE + .5) { ctx.globalAlpha = (1 - (k - UT_FIRE)/.5)*.35; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); }
   ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.85)";
   const ty = Math.round(H*.2); ctx.font = "bold 12px system-ui"; ctx.fillStyle = "#bae6fd"; ctx.strokeText("ULTIMATE", cx, ty); ctx.fillText("ULTIMATE", cx, ty);
   ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff7ae"; ctx.strokeText(ult.name, cx, ty + 28); ctx.fillText(ult.name, cx, ty + 28);
@@ -943,7 +981,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v21 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v22 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -1016,7 +1054,7 @@ function loop(ts) {
   const dt = Math.min(.05, (ts-last)/1000 || 0); last = ts;
   if (!document.hidden) {
     if (me && party.length) { const now = Date.now(); if (!ff) ffBegin((now - lastTick)/1000); lastTick = now; if (now - lastSave > 4000) { lastSave = now; try { localStorage.setItem("pn_last_active", String(now)); } catch (e) {} } }
-    if (ff) { for (let i = 0; i < 32 && ff && ff.left > 0; i++) { step(.05); ff.left -= .05; if (ult && ult.h) { ult.t = 1; ultStep(0); } ult = null; } if (ff && ff.left <= 0) ffEnd(); draw(); drawFF(); }
+    if (ff) { for (let i = 0; i < 32 && ff && ff.left > 0; i++) { step(.05); ff.left -= .05; if (ult && ult.h) { ult.t = 5; ultStep(0); } ult = null; } if (ff && ff.left <= 0) ffEnd(); draw(); drawFF(); }
     else { step(dt); draw(); }
   }
   requestAnimationFrame(loop);

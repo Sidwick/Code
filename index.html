@@ -127,10 +127,13 @@
   <h3 id="spH">Spirit animal</h3>
   <div class="sec" id="spiritRow"><div class="seg" id="spirits"></div></div>
   <div class="hint" id="syn" style="color:#fde68a"></div>
-  <h3 style="margin-top:16px">Hero code</h3>
+  <h3 style="margin-top:16px">Move your hero</h3>
+  <div class="hint" style="margin:0 0 6px">Playing on another phone or browser? Tap below to get a 6-letter code (good for 10 minutes), then type it on the other phone under "Enter a code".</div>
+  <div class="seg" style="padding:4px"><div id="hpcode" style="flex:1;font:700 22px monospace;letter-spacing:4px;padding:6px 8px;color:var(--text)">------</div><button id="hpair" style="flex:none;padding:8px 12px">Get code</button></div>
+  <h3 style="margin-top:16px">Long hero code</h3>
   <div class="hint" style="margin:0 0 6px">Your hero is saved on this phone. Copy this code to play the same hero on another phone or browser.</div>
   <div class="seg" style="padding:4px"><input id="hcode" readonly style="flex:1;min-width:0;background:transparent;border:0;color:var(--text);font:12px monospace;padding:6px"><button id="hcopy" style="flex:none;padding:8px 12px">Copy</button></div>
-  <div class="seg" style="padding:4px;margin-top:8px"><input id="hin" placeholder="Paste a hero code" style="flex:1;min-width:0;background:transparent;border:0;color:var(--text);font:12px monospace;padding:6px"><button id="hrestore" style="flex:none;padding:8px 12px">Restore</button></div>
+  <div class="seg" style="padding:4px;margin-top:8px"><input id="hin" placeholder="Enter a 6-letter code" style="flex:1;min-width:0;background:transparent;border:0;color:var(--text);font:12px monospace;padding:6px"><button id="hrestore" style="flex:none;padding:8px 12px">Restore</button></div>
   <div class="hint" id="hmsg"></div>
 </div>
 <div class="pn bottom" id="pAway"><div class="grab"></div>
@@ -1024,7 +1027,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v24 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v25 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -1136,7 +1139,8 @@ function render(state) {
   $("err").textContent = "";
 }
 $("hcopy").onclick = async () => { const v = $("hcode").value; try { await navigator.clipboard.writeText(v); $("hmsg").textContent = "Copied. Keep it somewhere safe."; } catch (e) { $("hcode").select(); $("hmsg").textContent = "Select and copy the code above."; } };
-$("hrestore").onclick = async () => { const c = parseHeroCode($("hin").value); if (!c) { $("hmsg").textContent = "That code does not look right."; return; } try { await rpc("idle_get_player", { p_id:c.id, p_secret:c.secret }); const j = JSON.stringify(c); try { localStorage.setItem(LS, j); } catch (e) {} try { document.cookie = "idle_hero=" + encodeURIComponent(j) + "; max-age=31536000; path=/; SameSite=Lax"; } catch (e) {} await idbSet("creds", c); $("hmsg").textContent = "Hero restored. Loading..."; location.reload(); } catch (e) { $("hmsg").textContent = "No hero found for that code."; } };
+$("hpair").onclick = async () => { try { const c = await rpc("idle_pair_create", { p_id:creds.id, p_secret:creds.secret, p_minutes:10 }); $("hpcode").textContent = c; } catch (e) { $("hmsg").textContent = "Could not make a code. Try again."; } };
+$("hrestore").onclick = async () => { const raw = $("hin").value.trim(); let c = null; if (raw.length <= 8) { try { c = await rpc("idle_pair_claim", { p_code:raw }); } catch (e) { $("hmsg").textContent = "That code is wrong or expired."; return; } } else c = parseHeroCode(raw); if (!c) { $("hmsg").textContent = "That code does not look right."; return; } try { await rpc("idle_get_player", { p_id:c.id, p_secret:c.secret }); const j = JSON.stringify(c); try { localStorage.setItem(LS, j); } catch (e) {} try { document.cookie = "idle_hero=" + encodeURIComponent(j) + "; max-age=31536000; path=/; SameSite=Lax"; } catch (e) {} await idbSet("creds", c); $("hmsg").textContent = "Hero restored. Loading..."; location.reload(); } catch (e) { $("hmsg").textContent = "No hero found for that code."; } };
 async function guard(fn) { try { render(await fn()); } catch (e) { $("err").textContent = e.message; } }
 function idbOpen() { return new Promise((res, rej) => { try { const r = indexedDB.open("patchnotez", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
 async function idbSet(k, v) { try { const db = await idbOpen(); await new Promise(r => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = r; tx.onerror = r; }); } catch (e) {} }
@@ -1157,7 +1161,7 @@ async function start() {
   if (!creds) { try { const m = location.hash.match(/hero=([^&]+)/); if (m) creds = JSON.parse(decodeURIComponent(m[1])); } catch (e) {} }
   try { if (creds) { const last = localStorage.getItem("pn_last_id"); if (last && last !== creds.id) localStorage.setItem("pn_buddies", "[]"); localStorage.setItem("pn_last_id", creds.id); if (creds.id === "ccc3f626-7f1e-4670-a72d-a78cee2fc0b2" && !localStorage.getItem("pn_seed1")) { localStorage.setItem("pn_seed1", "1"); const b = buddyIds().filter(x => x !== "dacc9b38-a2a0-4607-bbfc-17f0dbabf163"); b.unshift("dacc9b38-a2a0-4607-bbfc-17f0dbabf163"); localStorage.setItem("pn_buddies", JSON.stringify(b.slice(0, 5))); } } } catch (e) {}
   try {
-    if (!creds) { const secret = randomSecret(); const g = await rpc("idle_create_guest", { p_secret:secret, p_class:"auto" }); try { $("toast").style.display = "block"; $("toast").textContent = "New hero created. Already have a hero? Hero tab, then paste your code at the bottom."; } catch (x) {} creds = { id:g.id, secret }; }
+    if (!creds) { const secret = randomSecret(); const g = await rpc("idle_create_guest", { p_secret:secret, p_class:"auto" }); try { $("toast").style.display = "block"; $("toast").textContent = "New hero. Already have one? Open the Hero tab on your other phone, tap Get code, then enter it here."; } catch (x) {} creds = { id:g.id, secret }; }
     if (creds) { const j = JSON.stringify(creds);
       try { localStorage.setItem(LS, j); } catch (e) {}
       try { document.cookie = "idle_hero=" + encodeURIComponent(j) + "; max-age=31536000; path=/; SameSite=Lax"; } catch (e) {}

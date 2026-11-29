@@ -128,7 +128,7 @@
   <div class="sec"><div class="seg" id="tasks">
     <button data-t="fight">Fight</button><button data-t="wood">Wood</button><button data-t="stone">Stone</button><button data-t="fish">Fish</button><button data-t="magic">Magic</button></div></div>
   <div class="hint" id="rate"></div>
-  <div class="hint" style="color:#fde68a">Hunt Captain Patch, the pirate with the eye patch, and find all 13 of his notes (Tavern, Notes tab).</div>
+  <div class="hint" style="color:#fde68a">Patch the pirate waits at stage 100. Beat bosses to find his notes. They reveal how to hurt him (Tavern, Notes tab). More notes, more damage on Patch.</div>
   <div class="hint">Wood fuels volleys, stone fuels stomps and flurries, fish are meals, mana fuels spells. XP makes everyone stronger. Powers and meals spend your stash. Epic bosses appear at random.</div>
 </div>
 <div id="board"><div class="sheet">
@@ -693,8 +693,8 @@ async function netTick() {
 const EPIC_NAMES = ["Gravelord Ogre","Duskmaw Behemoth","Scorch Tyrant","Frost Colossus","Emberlord"];
 function spawn() {
   mons = [];
-  const boss = stage % 5 === 0, hp = 28 + stage*9, epic = !boss && stage >= 2 && Math.random() < .12, isPatch = stage % 25 === 0;
-  if (isPatch) { const H = 900 + stage*160; mons.push({ type:"boss", boss:true, epic:true, patch:true, name: stage >= 100 ? "PATCH, THE FINAL BOSS" : "Captain Patch", size:2.2, lane:0, z:.03, max:H, hp:H, atk:12 + stage*1.6, rate:2.0, cd:1.8, shake:0, flash:0 }); banner = { txt: stage >= 100 ? "PATCH, THE FINAL BOSS!" : "Captain Patch ambushes you!", life:3 }; }
+  const boss = stage % 5 === 0, hp = 28 + stage*9, epic = !boss && stage >= 2 && Math.random() < .12, isPatch = stage === 100;
+  if (isPatch) { const H = 4000; mons.push({ type:"boss", boss:true, epic:true, patch:true, name:"PATCH, THE FINAL BOSS", size:2.2, lane:0, z:.03, max:H, hp:H, atk:12 + stage*1.6, rate:2.0, cd:1.8, shake:0, flash:0 }); banner = { txt:"PATCH, THE FINAL BOSS! Notes: " + Math.min(12,notesN) + "/12. Your hits do " + Math.round(patchMult()*100) + "%", life:4 }; }
   else if (epic) { const H = 480 + stage*130; mons.push({ type:"boss", boss:true, epic:true, name:EPIC_NAMES[zoneOf(stage) % EPIC_NAMES.length], size:2.1, lane:0, z:.03, max:H, hp:H, atk:10 + stage*1.5, rate:2.2, cd:1.8, shake:0, flash:0 }); banner = { txt:"EPIC BOSS appears!", life:2.4 }; }
   else if (boss) mons.push({ type:"boss", boss:true, size:1.6, lane:0, z:.03, max:140+stage*34, hp:140+stage*34, atk:7+stage*1.1, rate:2.0, cd:1.5, shake:0, flash:0 });
   else { const types = ["slime","bat","goblin"], lanes = [-.6,0,.6]; for (let i=0;i<3;i++) mons.push({ type:types[(stage+i)%3], size:1, lane:lanes[i], z:.02 - i*.07, max:hp, hp, atk:3+stage*.8, rate:1.5, cd:.8+i*.5, shake:0, flash:0 }); }
@@ -711,24 +711,27 @@ function shot(a, tp, size) {
 let SYN = { atk:1, heal:1, phys:1, stomp:1, fire:1, cd:1 };
 const POWER = { tank:{res:"stone",cost:1,kind:"stomp"}, damage:{res:"stone",cost:1,kind:"flurry"}, archer:{res:"wood",cost:1,kind:"volley"}, mage:{res:"mana",cost:2,kind:"fire"}, healer:{res:"mana",cost:2,kind:"mass"} };
 const NOTES = [
-  "v0.1: Fixed the plank. Added more plank. - P.",
-  "v0.2: Nerfed the parrot. He knows why.",
-  "v0.3: Buried treasure now buries itself. Cannot find it. Working as intended.",
-  "v0.4: Removed the kraken from the bathtub. Added the bathtub to the kraken.",
-  "v0.5: Rum now heals 10%. Hangover now hits 12%.",
-  "v0.6: Crew morale: unknown. Crew: also unknown.",
-  "v0.7: Fixed a bug where my eye patch was on the wrong eye. It wasn't. Reverted.",
-  "v0.8: X marks the spot. Somebody moved the X. Blame the mapmaker.",
-  "v0.9: Known issue: heroes keep finding my notes. Hiding them better.",
-  "v1.0: Launched! Nobody noticed. Relaunching with cannons.",
-  "v1.1: Heroes got stronger. Why is there a monkey? Why is there a dragon?",
-  "v1.2: If you are reading this, you got far. Impressive. Please stop.",
+  "v0.1: Parrot nerfed. He squawks when I am hurt. Do not tell the heroes.",
+  "v0.2: Eye patch strapped tight. Blind spot on the left. My left. Ugh.",
+  "v0.3: Rum heals me. Fish soup heals me less. Heroes who eat fish eat my lunch.",
+  "v0.4: Cutlass is rusty. Sparks from stone make it worse. Stone hurts.",
+  "v0.5: I hate arrows. They are pointy. Tigers especially.",
+  "v0.6: Fireballs ruin my coat. Dragons ruin my day.",
+  "v0.7: Elephants. Do not ask. Stomp stomp.",
+  "v0.8: Healers keep my foes alive. Annoying. Protect the healers.",
+  "v0.9: I talk too much in battle. Strike during the monologue.",
+  "v1.0: Launched with cannons. Cannons are just big arrows.",
+  "v1.1: A party of four different animals is my nightmare.",
+  "v1.2: Whoever reads this: wear heavy armor and bring friends.",
   "v2.0: Fine. You win. The real treasure was the patch notes all along. Bring snacks."
 ];
-function maxStage() { let m = stage; try { m = Math.max(m, parseInt(localStorage.getItem("pn_max") || "1", 10) || 1); } catch (e) {} return m; }
-function notesFound(ms) { return Math.min(12, Math.floor((ms - 1)/8)) + (ms > 100 ? 1 : 0); }
-let notesKnown = null;
-function checkNotes() { const ms = maxStage(); try { localStorage.setItem("pn_max", String(ms)); } catch (e) {} const n = notesFound(ms); if (notesKnown !== null && n > notesKnown) { banner = { txt:"Patch's note #" + n + " found! (Tavern > Notes)", life:3.2 }; } notesKnown = n; }
+let notesN = 0, patchDown = false;
+try { notesN = Math.min(12, parseInt(localStorage.getItem("pn_notes") || "0", 10) || 0); patchDown = localStorage.getItem("pn_patch") === "1"; } catch (e) {}
+function saveNotes() { try { localStorage.setItem("pn_notes", String(notesN)); localStorage.setItem("pn_patch", patchDown ? "1" : "0"); } catch (e) {} idbSet("notes", { n:notesN, p:patchDown }); }
+function notesFound() { return Math.min(12, notesN) + (patchDown ? 1 : 0); }
+function patchMult() { return .2 + .8*(Math.min(12, notesN)/12); }
+function foundNote() { if (notesN >= 12) return; notesN++; saveNotes(); banner = { txt:"You found one of Patch's notes! (" + notesN + "/12) Tavern > Notes", life:3.4 }; }
+function checkNotes() {}
 let lootPend = { xp:0, stone:0, wood:0, fish:0, mana:0 };
 let evOut = [], evN = 0, seenEv = new Set(), camShake = 0, pend = { stone:0, wood:0, fish:0, mana:0 };
 function pushEv(arr) { evOut.push(arr.concat(myId().slice(0,6) + "-" + Date.now() + "-" + (evN++))); if (evOut.length > 16) evOut.shift(); }
@@ -765,7 +768,7 @@ function powerFx(h, kind, tg) {
 }
 function applyPower(h, kind, tg) {
   const c = CL[h.cls], base = c.atk*(h.comp ? .6 : 1)*(h.atkM||1), live = mons.filter(m => m.hp > 0 && m.z > .3);
-  const hit = (m, v) => { v = Math.max(1, Math.round(v)); m.hp -= v; m.flash = .2; m.shake = 5; const q = P(m.lane, m.z); float(q.x, q.y-70*q.s*m.size, "-" + v + "!", "#fde047"); };
+  const hit = (m, v) => { v = Math.max(1, Math.round(v*(m.patch ? patchMult() : 1))); m.hp -= v; m.flash = .2; m.shake = 5; const q = P(m.lane, m.z); float(q.x, q.y-70*q.s*m.size, "-" + v + "!", "#fde047"); };
   if (kind === "stomp") for (const m of live) hit(m, base*2.4*SYN.stomp);
   else if (kind === "flurry") hit(tg, base*3.4);
   else if (kind === "volley") hit(tg, base*3.6);
@@ -777,6 +780,8 @@ function applyEv(s) {
     const key = e[e.length - 1]; if (seenEv.has(key)) continue; seenEv.add(key); if (seenEv.size > 300) seenEv.delete(seenEv.values().next().value);
     if (e[0] === "s") { if (e[1] === myId() && pend[e[2]] != null) pend[e[2]] += e[3]; }
     else if (e[0] === "p") { const h = party.find(q => q.id === e[1]); if (!h) continue; const tg = mons.find(m => m.lane === e[3] && m.type === e[4] && m.hp > 0) || front(); h.lift = .25; powerFx(h, e[2], tg); }
+    else if (e[0] === "n") { foundNote(); }
+    else if (e[0] === "p") { patchDown = true; saveNotes(); }
     else if (e[0] === "l") { addLoot(e[1], e[2]); }
     else if (e[0] === "r") { grantMine({ xp:e[2], stone:e[3], wood:e[4], fish:e[5], mana:e[6] }); if (!banner || banner.txt.indexOf("EPIC") < 0) banner = { txt:"EPIC BOSS DEFEATED! Rewards claimed", life:3 }; }
     else if (e[0] === "m") { const h = party.find(q => q.id === e[1]); if (h) mealFx(h, e[2], null); }
@@ -810,7 +815,7 @@ function act(h) {
   }
   const tg = front(); if (!tg) return;
   const crit = Math.random() < .12, v = Math.max(1, Math.round(c.atk*mul*(h.atkM||1)*(0.85+Math.random()*.3)))*(crit ? 2 : 1), mp = P(tg.lane, tg.z);
-  tg.hp -= v; tg.flash = .15; tg.shake = 4; h.lift = KIND[h.cls] === "melee" ? .22 : .1;
+  { const pv = tg.patch ? Math.max(1, Math.round(v*patchMult())) : v; tg.hp -= pv; } tg.flash = .15; tg.shake = 4; h.lift = KIND[h.cls] === "melee" ? .22 : .1;
   float(mp.x, mp.y-70*mp.s*tg.size, "-"+v+(crit ? "!" : ""), crit ? "#fde047" : "#fff");
   shot(h, mp, tg.size);
 }
@@ -849,13 +854,15 @@ function step(dt) {
     }
   }
   const dead = mons.filter(m => m.hp <= 0); for (const m of dead) { if (!m.epic) { const kd = ["stone","wood","fish","mana"][Math.floor(Math.random()*4)], nn = m.boss ? 5 : 1 + (stage >= 10 && Math.random() < .5 ? 1 : 0); addLoot(kd, nn); pushEv(["l", kd, nn]); } const q = P(m.lane, m.z); fx.push({ type:"puff", x:q.x, y:q.y-20*q.s*m.size, s:q.s*m.size, life:.4 }); }
-  const wasBoss = dead.some(m => m.boss), wasEpic = dead.some(m => m.epic); const before = mons.length; mons = mons.filter(m => m.hp > 0);
+  const wasBoss = dead.some(m => m.boss), wasEpic = dead.some(m => m.epic), wasPatch = dead.some(m => m.patch);
+  if (wasPatch) { patchDown = true; saveNotes(); banner = { txt:"PATCH IS DEFEATED! The last note is yours.", life:4 }; pushEv(["p"]); }
+  else if (wasBoss && (wasEpic || Math.random() < .3)) { foundNote(); pushEv(["n"]); } const before = mons.length; mons = mons.filter(m => m.hp > 0);
   if (before && !mons.length) {
     kills += before; stage++; checkNotes(); try { localStorage.setItem(LS_STAGE, String(stage)); } catch (e) {}
     spawnIn = 1.1;
     for (const p of party) { if (p.ghost) continue; if (wasBoss) p.hp = p.max; else p.hp = p.hp > 0 ? Math.min(p.max, p.hp + p.max*.25) : p.max*.4; if (wasBoss) { const q = P(p.lane, p.z); fx.push({ type:"heal", x:q.x, y:q.y-30*q.s, life:.5 }); fx.push({ type:"spark", x:q.x, y:q.y-30*q.s, s:q.s, col:"#a7f3d0", life:.35 }); } }
     banner = { txt: wasBoss ? "Boss slain! Party fully restored" : (stage % 5 === 0 ? "Boss ahead!" : "Stage " + stage), life: wasBoss ? 2.2 : 1.4 };
-    if (wasEpic) { banner = { txt:"EPIC BOSS DEFEATED! Rewards claimed", life:3 }; grantMine({ xp:200, stone:10, wood:10, fish:10, mana:10 }); pushEv(["r", "all", 200, 10, 10, 10, 10]); }
+    if (wasEpic && !wasPatch) { banner = { txt:"EPIC BOSS DEFEATED! Rewards claimed", life:3 }; grantMine({ xp:200, stone:10, wood:10, fish:10, mana:10 }); pushEv(["r", "all", 200, 10, 10, 10, 10]); }
     if (zoneOf(stage) !== zoneOf(stage-1) && !wasEpic) banner = { txt: (wasBoss ? "Boss slain! " : "") + "Entering " + BIO[zoneOf(stage)].name, life:2.8 };
   }
   if (!liveParty().length && !party.every(p => p.ghost)) {
@@ -867,7 +874,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v6 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v7 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -993,8 +1000,8 @@ function heroRow(h, rk, extra) { return '<div class="hero' + (h.me ? ' me' : '')
 function esc(x) { return String(x).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c])); }
 function renderBoard() {
   const d = boardData, el = $("blist"); if (!d) { el.innerHTML = '<div class="sub">Looking around…</div>'; return; }
-  $("bsub").textContent = boardTab === "notes" ? notesFound(maxStage()) + " of " + NOTES.length + " of Patch's notes found" : d.online.length + " hero" + (d.online.length === 1 ? "" : "es") + " in the realm now";
-  if (boardTab === "notes") { const n = notesFound(maxStage()); el.innerHTML = NOTES.map((t, i) => '<div class="hero"><div class="rk">' + (i+1) + '</div><div class="nm">' + (i < n ? t : "??? <small>Keep marching to find it" + (i === 12 ? ". Defeat Patch at stage 100." : ".") + "</small>") + "</div></div>").join(""); }
+  $("bsub").textContent = boardTab === "notes" ? notesFound() + " of " + NOTES.length + " of Patch's notes found" : d.online.length + " hero" + (d.online.length === 1 ? "" : "es") + " in the realm now";
+  if (boardTab === "notes") { const n = notesFound(); el.innerHTML = NOTES.map((t, i) => '<div class="hero"><div class="rk">' + (i+1) + '</div><div class="nm">' + (i < n ? t : "??? <small>" + (i === 12 ? "Defeat Patch at stage 100." : "Defeat bosses to find it.") + "</small>") + "</div></div>").join(""); }
   else if (boardTab === "now") el.innerHTML = d.online.map(h => heroRow(h, "", "")).join("") || '<div class="sub">Just you.</div>';
   else el.innerHTML = d.top.map((h,i) => heroRow(h, i+1, h.online ? " · online" : "")).join("") + (d.rank > 10 ? '<div class="sub">You are #' + d.rank + ' of ' + d.total + '</div>' : "");
 }

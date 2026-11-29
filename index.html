@@ -206,7 +206,7 @@
 <div id="board"><div class="sheet">
   <button class="x" id="bclose">×</button>
   <h2>The Tavern Board</h2><div class="sub" id="bsub"></div>
-  <div class="tabs"><button class="on" data-b="now">Here now</button><button data-b="top">Heroes</button><button data-b="notes">Notes</button></div>
+  <div class="tabs"><button class="on" data-b="now">Online</button><button data-b="top">Leaderboard</button><button data-b="notes">Notes</button></div>
   <div id="blist"></div>
 </div></div>
 
@@ -1234,7 +1234,7 @@ function drawBossHud() {
   ctx.restore();
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v38 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v39 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -1513,7 +1513,7 @@ function heroRow(h, rk, extra) { return '<div class="hero' + (h.me ? ' me' : '')
 function esc(x) { return String(x).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c])); }
 function renderBoard() {
   const d = boardData, el = $("blist"); if (!d) { el.innerHTML = '<div class="sub">Looking around…</div>'; return; }
-  $("bsub").textContent = boardTab === "notes" ? notesN + " of " + NOTES.length + " of Patch's notes held" : d.online.length + " hero" + (d.online.length === 1 ? "" : "es") + " in the realm now";
+  $("bsub").textContent = boardTab === "notes" ? notesN + " of " + NOTES.length + " of Patch's notes held" : d.online.length + " online now";
   if (boardTab === "notes") {
     pruneNotes(true); const now = Date.now(), gs = Math.max(10, Math.ceil(stage/10)*10), gneed = noteGateNeed(Math.min(gs, 110));
     let h = '<div class="sub" style="margin-bottom:8px">' + (stage >= PATCH_STAGE ? "Patch is waiting." : "Next gate, stage " + Math.min(gs, 110) + ": " + notesN + " of " + gneed + " notes.") + " Notes crumble if not checked in for 48h.</div><button id=\"ckall\" style=\"flex:none;width:100%;margin-bottom:8px;padding:10px;background:linear-gradient(#f6cf6a,#d9a21f);color:#2a1b06\">Check in all notes</button>";

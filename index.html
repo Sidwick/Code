@@ -973,15 +973,15 @@ function step(dt) {
     if (zoneOf(stage) !== zoneOf(stage-1) && !wasEpic) banner = { txt: (wasBoss ? "Boss slain! " : "") + "Entering " + BIO[zoneOf(stage)].name, life:2.8 };
   }
   if (!liveParty().length && !party.every(p => p.ghost)) {
-    stage = Math.max(1, stage-1); try { localStorage.setItem(LS_STAGE, String(stage)); } catch (e) {}
-    for (const p of party) if (!p.ghost) p.hp = p.max; mons = []; spawnIn = 1.4; banner = { txt:"Party wiped — regrouping", life:1.8 };
+    const from = stage; stage = Math.max(1, Math.floor(stage*.5)); try { localStorage.setItem(LS_STAGE, String(stage)); } catch (e) {}
+    for (const p of party) if (!p.ghost) p.hp = p.max; mons = []; spawnIn = 1.4; banner = { txt:"Party wiped — back to stage " + stage + " to build up", life:2.6 };
   }
   for (const f of floats) { f.y -= 22*dt; f.life -= dt*1.1; } floats = floats.filter(f => f.life > 0);
   for (const e of fx) { if (e.delay > 0) e.delay -= dt; else e.life -= dt; } fx = fx.filter(e => e.life > 0);
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v22 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v23 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

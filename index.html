@@ -95,6 +95,24 @@
   @keyframes fgReveal { from { transform:scale(.7) rotate(-2deg); opacity:0; } to { transform:none; opacity:1; } }
   .fg-card.leg { animation:fgReveal .6s ease-out, fgShim 1.6s ease-in-out .6s infinite alternate; }
   @keyframes fgShim { from { box-shadow:0 0 14px var(--rc); } to { box-shadow:0 0 34px var(--rc); } }
+  #chat { position:absolute; left:8px; right:8px; bottom:calc(env(safe-area-inset-bottom) + 6px); height:30%; min-height:190px; z-index:6; display:flex; flex-direction:column; background:rgba(22,16,11,.84); border:1px solid rgba(122,90,54,.85); border-radius:14px; backdrop-filter:blur(4px); transition:transform .25s ease; }
+  #chat.collapsed { transform:translateY(calc(100% - 34px)); }
+  #chHead { flex:none; height:34px; display:flex; align-items:center; gap:8px; padding:0 12px; cursor:pointer; user-select:none; font-size:12px; color:var(--dim); touch-action:none; }
+  #chHead .t { color:var(--gold); font:700 11px Georgia,serif; letter-spacing:1.2px; text-transform:uppercase; }
+  #chPrev { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); opacity:.85; }
+  #chDot { display:none; width:8px; height:8px; border-radius:50%; background:#f87171; flex:none; }
+  #chArrow { flex:none; transition:transform .25s; } #chat:not(.collapsed) #chArrow { transform:rotate(180deg); }
+  #chLog { flex:1; overflow:auto; padding:2px 12px 4px; font-size:13px; color:var(--text); }
+  .chl { margin:2px 0; word-break:break-word; } .chl b { color:#fde68a; } .chl b.me { color:#7dd3fc; }
+  #chRow { flex:none; display:flex; gap:6px; padding:6px 8px 8px; }
+  #chIn { flex:1; min-width:0; background:rgba(0,0,0,.35); border:1px solid #3d2d1c; border-radius:9px; color:var(--text); padding:8px 10px; font:16px system-ui; }
+  #chSend { flex:none; padding:8px 14px; }
+  #stagePlate { cursor:pointer; }
+  .mp-row { margin:0 0 10px; } .mp-head { display:flex; align-items:center; gap:7px; font:700 12px Georgia,serif; letter-spacing:.6px; color:var(--gold2); margin:0 0 5px; } .mp-head small { font:500 10px system-ui; color:var(--dim); }
+  .mp-head i { width:10px; height:10px; border-radius:50%; display:inline-block; border:1px solid rgba(0,0,0,.4); }
+  .mp-chips { display:grid; grid-template-columns:repeat(5,1fr); gap:5px; }
+  .mp-chip { padding:10px 0 8px; background:rgba(0,0,0,.3); border:1px solid #3d2d1c; color:var(--text); font-size:14px; } .mp-chip small { font-size:8px; letter-spacing:.8px; text-transform:uppercase; color:#fca5a5; }
+  .mp-chip.cur { background:linear-gradient(#f6cf6a,#d9a21f); color:#2a1b06; } .mp-chip.cur small { color:#7f1d1d; } .mp-chip:disabled { opacity:.3; }
   .grab { width:36px; height:4px; border-radius:2px; background:#5b4128; margin:-4px auto 10px; }
   #board { background:rgba(0,0,0,.22) !important; padding:0 !important; align-items:stretch !important; justify-content:flex-end !important; }
   #board .sheet { height:100%; max-height:none !important; width:min(86vw,340px); border-radius:18px 0 0 18px !important; border-right:none; padding-top:calc(env(safe-area-inset-top) + 16px); animation:inR .28s cubic-bezier(.2,.8,.2,1); }
@@ -110,7 +128,7 @@
     <div class="hud">
       <div class="plate"><b id="pname">Loading…</b><a id="rename">edit</a></div>
       <div class="plate btn" id="tavern"><span class="dot"></span><span id="online">1 here</span></div>
-      <div class="plate"><span id="stage">Stage 1</span><span class="wxchip" id="wx" style="color:var(--dim);font-size:12px"></span><small id="kills">0 defeated</small><small id="pclass"></small></div>
+      <div class="plate btn" id="stagePlate"><span id="stage">Stage 1</span><span class="wxchip" id="wx" style="color:var(--dim);font-size:12px"></span><small id="kills">0 defeated</small><small id="pclass"></small></div>
     </div>
     <div class="stash">
       <div><small><i style="background:#a78bfa"></i>XP</small><span id="xp">0</span></div>
@@ -125,8 +143,9 @@
     <button class="tab s" id="tabTavern" style="--i:3"><span>Tavern</span></button>
     <button class="tab s" id="tabAway" style="--i:1">Journey</button>
     <button class="tab s" id="tabForge" style="--i:2">Forge</button>
-    <div id="ver" style="position:absolute;left:50%;transform:translateX(-50%);bottom:4px;font:9px system-ui;color:rgba(255,255,255,.45);pointer-events:none"></div>
+    <div id="ver" style="position:absolute;left:50%;transform:translateX(-50%);bottom:46px;font:9px system-ui;color:rgba(255,255,255,.45);pointer-events:none"></div>
     <div id="err"></div>
+    <div id="chat" class="collapsed"><div id="chHead"><span class="t">Chat</span><span id="chPrev">Tap to chat</span><i id="chDot"></i><span id="chArrow">&#9650;</span></div><div id="chLog"></div><div id="chRow"><input id="chIn" maxlength="200" placeholder="Say something..." autocomplete="off" enterkeyhint="send"><button id="chSend" class="on">Send</button></div></div>
   </div>
 </main>
 <div id="welcome" style="display:none;position:fixed;inset:0;z-index:30;background:rgba(14,10,7,.96);align-items:center;justify-content:center;padding:20px">
@@ -177,6 +196,12 @@
   <h3 style="margin-top:14px">Equipped</h3>
   <div id="fgEquipped"></div>
   <div class="hint">One weapon per class. Throwing a weapon away gives nothing back. Crafting only happens when you press the button here.</div>
+</div>
+<div class="pn bottom" id="pMap"><div class="grab"></div>
+  <h3>World map</h3>
+  <div class="hint" id="mpHave" style="margin:0 0 10px"></div>
+  <div id="mpBody"></div>
+  <div class="hint" style="text-align:center">Everyone fighting alongside you travels with you. Your highest stage stays unlocked.</div>
 </div>
 <div id="board"><div class="sheet">
   <button class="x" id="bclose">×</button>
@@ -1059,7 +1084,7 @@ function followerStep(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function step(dt) {
-  $("stage").textContent = "Stage " + stage + (stage % 5 === 0 ? " · Boss" : "");
+  $("stage").textContent = "Stage " + stage + (stage % 5 === 0 ? " · Boss" : "") + " \u25BE";
   $("kills").textContent = fmt(kills) + " defeated";
   ultStep(dt);
   if (!lead) { followerStep(dt); return; }
@@ -1105,7 +1130,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v32 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v33 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -1189,7 +1214,7 @@ buildParty(); spawn(); requestAnimationFrame(loop);
 
 /* ---------- game state / UI ---------- */
 function openP(id) { closeP(); $(id).classList.add("show"); $("scrim").classList.add("show"); document.querySelectorAll(".tab").forEach(t => t.style.opacity = 0); }
-function closeP() { $("pForge").classList.remove("show"); $("pHero").classList.remove("show"); $("pAway").classList.remove("show"); $("board").classList.remove("show"); $("scrim").classList.remove("show"); document.querySelectorAll(".tab").forEach(t => t.style.opacity = 1); }
+function closeP() { $("pMap").classList.remove("show"); $("pForge").classList.remove("show"); $("pHero").classList.remove("show"); $("pAway").classList.remove("show"); $("board").classList.remove("show"); $("scrim").classList.remove("show"); document.querySelectorAll(".tab").forEach(t => t.style.opacity = 1); }
 
 /* ---------- the forge (manual crafting) ---------- */
 const WSTAT = { atk:"Attack", pow:"Power", def:"Defense", hp:"Health", int:"Intellect" };
@@ -1247,6 +1272,61 @@ async function fgCraft() {
 }
 $("fgCraft").onclick = fgCraft; $("fgStone").oninput = renderForge; $("fgWood").oninput = renderForge;
 $("tabForge").onclick = () => { openP("pForge"); loadWeapons(); renderForge(); };
+
+/* ---------- chat (name + message, nothing else) ---------- */
+let chLastId = 0, chOpen = false, chMsgs = [], chDownY = 0;
+function chRender(forceBottom) {
+  const log = $("chLog"), atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 24;
+  log.innerHTML = chMsgs.map(m => '<div class="chl"><b' + (m.mine ? ' class="me"' : "") + ">" + esc(m.name) + "</b> " + esc(m.msg) + "</div>").join("");
+  if (atBottom || forceBottom) log.scrollTop = log.scrollHeight;
+  const last = chMsgs[chMsgs.length - 1]; $("chPrev").textContent = last ? last.name + ": " + last.msg : "Tap to chat";
+}
+function chSetOpen(o) { chOpen = o; $("chat").classList.toggle("collapsed", !o); if (o) { $("chDot").style.display = "none"; setTimeout(() => chRender(true), 60); } }
+async function chPoll() {
+  if (!creds || document.hidden) return;
+  try {
+    const r = await rpc("idle_chat_get", { p_id:creds.id, p_secret:creds.secret, p_after:chLastId });
+    if (r && r.length) {
+      for (const m of r) { m.mine = m.player_id === creds.id; chMsgs.push(m); chLastId = Math.max(chLastId, m.id); }
+      chMsgs = chMsgs.slice(-60); if (!chOpen && r.some(m => !m.mine)) $("chDot").style.display = "inline-block"; chRender();
+    }
+  } catch (e) {}
+}
+async function chSend() {
+  const el = $("chIn"), t = el.value.trim(); if (!t || !creds) return; el.value = "";
+  try { await rpc("idle_chat_send", { p_id:creds.id, p_secret:creds.secret, p_msg:t }); } catch (e) { el.value = t; $("chPrev").textContent = e.message; return; }
+  chPoll();
+}
+$("chHead").onpointerdown = e => { chDownY = e.clientY; };
+$("chHead").onpointerup = e => { const dy = e.clientY - chDownY; if (Math.abs(dy) > 18) chSetOpen(dy < 0); else chSetOpen(!chOpen); };
+$("chSend").onclick = chSend; $("chIn").addEventListener("keydown", e => { if (e.key === "Enter") chSend(); });
+setInterval(chPoll, 4000);
+
+/* ---------- world map: pick a stage ---------- */
+function mapReach() { return Math.min(PATCH_STAGE, Math.max(stageBest, stage)); }
+function renderMap() {
+  const el = $("mpBody"); if (!el) return;
+  const reach = mapReach(), rows = Math.min(Math.ceil(PATCH_STAGE/5), Math.ceil(reach/5) + 1);
+  $("mpHave").textContent = "You are on stage " + stage + ". Highest reached: " + reach + ". Tap a stage to travel there.";
+  let h = "";
+  for (let r = 0; r < rows; r++) {
+    const s0 = r*5 + 1, z = BIO[zoneOf(s0)];
+    h += '<div class="mp-row"><div class="mp-head"><i style="background:' + z.sky2 + '"></i>' + z.name + " <small>Stages " + s0 + "&ndash;" + (s0 + 4) + '</small></div><div class="mp-chips">';
+    for (let s2 = s0; s2 < s0 + 5; s2++) h += '<button class="mp-chip' + (s2 === stage ? " cur" : "") + '" data-s="' + s2 + '"' + (s2 > reach ? " disabled" : "") + ">" + s2 + (s2 % 5 === 0 ? "<small>boss</small>" : "") + "</button>";
+    h += "</div></div>";
+  }
+  el.innerHTML = h; const cur = el.querySelector(".cur"); if (cur) setTimeout(() => { try { cur.scrollIntoView({ block:"center" }); } catch (e) {} }, 80);
+}
+async function jumpToStage(n) {
+  n = Math.max(1, Math.min(n, mapReach())); if (!creds) return;
+  stage = n; try { localStorage.setItem(LS_STAGE, String(stage)); } catch (e) {}
+  mons = []; spawnIn = .6; for (const q of party) if (!q.ghost) { q.hp = q.max; if (q.mpMax) q.mp = q.mpMax; }
+  banner = { txt:"Travelling to stage " + n, life:2.2 }; lead = true;
+  const push = () => rpc("idle_battle_push", { p_id:creds.id, p_secret:creds.secret, p_state:snapshot() }).catch(() => {});
+  await push(); setTimeout(() => { if (lead && stage === n) push(); }, 1500);
+}
+$("mpBody").onclick = e => { const b = e.target.closest(".mp-chip"); if (!b || b.disabled) return; closeP(); jumpToStage(+b.dataset.s); };
+$("stagePlate").onclick = () => { openP("pMap"); renderMap(); };
 $("tabHero").onclick = () => openP("pHero"); $("tabAway").onclick = () => openP("pAway");
 $("scrim").onclick = closeP;
 document.addEventListener("click", e => { if (e.target.closest("#pAway .seg button")) setTimeout(closeP, 350); });
@@ -1306,7 +1386,7 @@ async function start() {
       try { if (location.hash) history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
       idbSet("creds", creds); const hc = $("hcode"); if (hc) hc.value = heroCode(creds); }
     render(await rpc("idle_get_player", { p_id:creds.id, p_secret:creds.secret }));
-    buildParty(true); pollMates(); loadWeapons();
+    buildParty(true); pollMates(); loadWeapons(); chPoll();
   } catch (e) {
     if (/unknown player/i.test(e.message || "")) { try { localStorage.removeItem(LS); } catch (x) {} try { document.cookie = "idle_hero=; max-age=0; path=/"; } catch (x) {} await idbSet("creds", null); try { history.replaceState(null, "", location.pathname + location.search); } catch (x) {} creds = null; return start(); }
     $("pname").textContent = "Couldn't load"; $("err").textContent = e.message;

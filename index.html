@@ -60,6 +60,9 @@
   .hud { top:calc(env(safe-area-inset-top) + 8px); }
   .stash { position:absolute; left:8px; right:8px; top:calc(env(safe-area-inset-top) + 52px); display:grid; grid-template-columns:repeat(6,1fr); gap:3px; pointer-events:none; }
   .stash div { background:rgba(20,14,10,.55); border:1px solid rgba(91,65,40,.7); border-radius:8px; padding:2px 1px; text-align:center; backdrop-filter:blur(3px); }
+  .stash > div { pointer-events:auto; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+  #rateTip { position:absolute; z-index:30; padding:5px 9px; border-radius:9px; background:rgba(20,14,10,.92); border:1px solid #8a6a3c; color:#fde68a; font-weight:700; font-size:12px; white-space:nowrap; pointer-events:none; display:none; transform:translateX(-50%); }
+  #rateTip small { display:block; color:var(--dim); font-weight:400; font-size:9px; }
   .stash small { display:block; font-size:8px; letter-spacing:.4px; text-transform:uppercase; color:var(--dim); }
   .stash small i { display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:3px; }
   .stash span { font-weight:700; font-size:12px; }
@@ -140,6 +143,7 @@
       <div id="fishBox"><small><i style="background:#38bdf8"></i>Fish</small><span id="fish">0</span></div>
       <div><small><i style="background:#c084fc"></i>Mana</small><span id="mana">0</span></div>
     </div>
+    <div id="rateTip"></div>
     <div class="toast" id="toast"></div>
     <button class="tab s" id="tabHero" style="--i:0"><span>Hero</span></button>
     <button class="tab s" id="tabTavern" style="--i:3"><span>Tavern</span></button>
@@ -1047,11 +1051,30 @@ function applyEv(s) {
     else if (e[0] === "m") { const h = party.find(q => q.id === e[1]); if (h) mealFx(h, e[2], null); }
   }
 }
-function grantMine(g) { for (const k in g) { lootPend[k] = (lootPend[k] || 0) + g[k]; lootTot[k] = (lootTot[k] || 0) + g[k]; } showLoot(); }
+const gainLog = [], gainT0 = Date.now();
+function logGain(k, n) { if (n > 0) { gainLog.push({ k, n, t:Date.now() }); if (gainLog.length > 3000) gainLog.splice(0, 500); } }
+function grantMine(g) { for (const k in g) { logGain(k, g[k]); lootPend[k] = (lootPend[k] || 0) + g[k]; lootTot[k] = (lootTot[k] || 0) + g[k]; } showLoot(); }
 function showLoot() { if (!me) return; for (const k of ["xp","gold","wood","stone","fish","mana"]) $(k).textContent = fmt(Math.max(0, (me[k] || 0) - (pend[k] || 0) + (lootPend[k] || 0))); }
-function addLoot(kind, n) { lootPend[kind] += n; lootTot[kind] = (lootTot[kind] || 0) + n; showLoot(); const q = P(0, .83); float(q.x + (Math.random()-.5)*60, q.y - 110*q.s, "+" + n + " " + kind, "#fde68a"); }
+function addLoot(kind, n) { logGain(kind, n); lootPend[kind] += n; lootTot[kind] = (lootTot[kind] || 0) + n; showLoot(); const q = P(0, .83); float(q.x + (Math.random()-.5)*60, q.y - 110*q.s, "+" + n + " " + kind, "#fde68a"); }
 async function flushLoot() { if (!creds) return; const c = (k, m) => Math.min(lootPend[k] || 0, m), g = { xp:c("xp",500), stone:c("stone",25), wood:c("wood",25), fish:c("fish",25), mana:c("mana",25) }; if (!(g.xp || g.stone || g.wood || g.fish || g.mana)) return; try { const r = await rpc("idle_grant", { p_id:creds.id, p_secret:creds.secret, p_xp:g.xp, p_stone:g.stone, p_wood:g.wood, p_fish:g.fish, p_mana:g.mana, p_echo:(party || []).filter(h => h.echo).map(h => h.id) }); for (const k in g) lootPend[k] -= g[k]; render(r); } catch (e) {} }
 setInterval(flushLoot, 10000);
+/* ---------- hold a resource box to see how fast you gain it ---------- */
+(function () {
+  const tip = $("rateTip"), fr = document.querySelector(".frame"); let cur = null, iv = null;
+  const names = { xp:"XP", gold:"Gold", wood:"Wood", stone:"Stone", fish:"Fish", mana:"Mana" };
+  function rateOf(k) { const now = Date.now(), win = Math.min(10*60000, Math.max(30000, now - gainT0)); let n = 0; for (const g of gainLog) if (g.k === k && now - g.t <= win) n += g.n; return n/(win/60000); }
+  function show() { if (!cur) return; const r = rateOf(cur.k), txt = r >= 100 ? Math.round(r) : r >= 10 ? r.toFixed(1) : r.toFixed(2).replace(/\.?0+$/, "") || "0";
+    tip.innerHTML = "+" + txt + " " + names[cur.k] + " / min<small>" + (Date.now() - gainT0 < 60000 ? "measuring, keep playing" : "average while you play") + "</small>"; tip.style.display = "block";
+    const b = cur.el.getBoundingClientRect(), f = fr.getBoundingClientRect(); tip.style.left = Math.max(60, Math.min(f.width - 60, b.left - f.left + b.width/2)) + "px"; tip.style.top = (b.bottom - f.top + 6) + "px"; }
+  function hide() { cur = null; tip.style.display = "none"; if (iv) { clearInterval(iv); iv = null; } }
+  for (const el of document.querySelectorAll(".stash > div")) {
+    const sp = el.querySelector("span"); if (!sp) continue; const k = sp.id;
+    el.addEventListener("pointerdown", e => { cur = { k, el }; show(); if (!iv) iv = setInterval(show, 500); });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(ev, hide);
+    el.addEventListener("contextmenu", e => e.preventDefault());
+  }
+})();
+
 async function flushSpend() {
   const b = Object.assign({}, pend); if (!creds || !(b.stone || b.wood || b.fish || b.mana)) return;
   for (const k in pend) pend[k] = 0;
@@ -1277,7 +1300,7 @@ function drawBossHud() {
   ctx.restore();
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v41 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v42 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

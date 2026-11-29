@@ -187,7 +187,7 @@
     <button data-t="fight">Fight</button><button data-t="wood">Wood</button><button data-t="stone">Stone</button><button data-t="fish">Fish</button><button data-t="magic">Gems</button></div></div>
   <div class="hint" id="rate"></div>
   <div class="hint" style="color:#fde68a">Patch the pirate waits at stage 120. Beat bosses to find his notes. They reveal how to hurt him (Tavern, Notes tab). More notes, more damage on Patch.</div>
-  <div class="hint">Powers cost mana, which slowly refills on its own (a Bear pays with health and heals by hitting). Fish restore health and mana when you run low (then a short cooldown). Stone, wood and gems are crafting materials. Press and hold a resource box to see how fast you gain it. XP makes everyone stronger: tanks gain armor and health, healers heal more, everyone else hits harder. Epic bosses appear at random.</div>
+  <div class="hint">Powers cost mana, which slowly refills on its own (a Bear pays with health and heals by hitting). Ultimates cost 35 mana: a charged hero saves mana for it and casts it before any other power. Fish restore health and mana when you run low (then a short cooldown). Stone, wood and gems are crafting materials. Press and hold a resource box to see how fast you gain it. XP makes everyone stronger: tanks gain armor and health, healers heal more, everyone else hits harder. Epic bosses appear at random.</div>
 </div>
 <div class="pn bottom" id="pForge"><div class="grab"></div>
   <h3>The Forge</h3>
@@ -1172,10 +1172,13 @@ function elemProc(h, tg, pv) { // gem weapons: a small chance per hit to burn, c
   if (e === "cold") tg.slow = 3; if (e === "poison") { tg.psn = 4; tg.psnD = Math.max(1, pv*k*2*(tg.patch ? patchMult() : 1)); }
   float(q.x + (Math.random()-.5)*24, q.y - 84*q.s*tg.size, "+" + b + c[2], c[0]); fx.push({ type:"ring", x:q.x, y:q.y - 20*q.s*tg.size, s:q.s*.6, col:c[1], life:.4, max:.4, big:40 });
 }
+const ULT_MP = 35; // ultimates cost mana (a Bear pays nothing); heroes save mana for them
+const ultReserve = h => !isBear(h) && (h.atkN || 0) >= ultThr(h)*.7;
 function act(h) {
   const c = CL[h.cls], mul = h.comp ? .6 : 1, hp = P(h.lane, h.z), pw = POWER[h.cls];
-  if (!h.ghost && h.hp > 0 && front()) { h.atkN = (h.atkN || 0) + 1; if (h.atkN >= ultThr(h) && !ult && ultCd <= 0) { h.atkN = 0; if (startUlt(h)) return; } }
-  if (pw && h.powCd <= 0 && canCast(h, pw)) {
+  if (!h.ghost && h.hp > 0 && front()) { h.atkN = (h.atkN || 0) + 1; if (h.atkN >= ultThr(h) && !ult && ultCd <= 0 && (isBear(h) || (h.mp || 0) >= ULT_MP)) { const mp0 = h.mp; h.atkN = 0; if (startUlt(h)) { if (!isBear(h)) h.mp = Math.max(0, (mp0 || 0) - ULT_MP); return; } h.atkN = ultThr(h); } }
+  const saving = pw && ultReserve(h) && (h.mp || 0) - pw.mp < ULT_MP && !(pw.kind === "mass" && liveParty().some(a => a.hp < a.max*.35));
+  if (pw && h.powCd <= 0 && canCast(h, pw) && !saving) {
     if (pw.kind === "mass") {
       if (liveParty().filter(a => a.hp < a.max*.8).length >= 2) {
         payCast(h, pw); h.powCd = (6 + Math.random()*3)*SYN.cd; const v0 = Math.round(c.heal*mul*(h.healM||1)*1.6);
@@ -1310,7 +1313,7 @@ function drawBossHud() {
   ctx.restore();
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v45"; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v46"; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

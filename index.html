@@ -127,7 +127,7 @@
     <canvas id="scene"></canvas>
     <div class="hud">
       <div class="plate"><b id="pname">Loading…</b><a id="rename">edit</a></div>
-      <div class="plate btn" id="tavern"><span class="dot"></span><span id="online">1 here</span></div>
+      <div class="plate btn" id="tavern"><span class="dot"></span><span id="online">1 online</span></div>
       <div class="plate btn" id="stagePlate"><span id="stage">Stage 1</span><span class="wxchip" id="wx" style="color:var(--dim);font-size:12px"></span><small id="kills">0 defeated</small><small id="pclass"></small></div>
     </div>
     <div class="stash">
@@ -1130,7 +1130,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v35 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v36 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -1430,7 +1430,7 @@ $("bclose").onclick = closeP;
 $("board").onclick = e => { if (e.target.id === "board") $("board").classList.remove("show"); };
 document.querySelectorAll(".sheet .tabs button").forEach(b => b.onclick = () => { boardTab = b.dataset.b; document.querySelectorAll(".sheet .tabs button").forEach(x => x.classList.toggle("on", x === b)); renderBoard(); });
 setInterval(() => { if (creds && !noteSyncAt) { noteSyncAt = 1; syncNotes(); } }, 3000);
-setInterval(() => { $("online").textContent = (1 + mates.length) + " here"; if ($("board").classList.contains("show")) loadBoard(); }, 4000);
+setInterval(() => { $("online").textContent = (1 + mates.length) + " online"; if ($("board").classList.contains("show")) loadBoard(); }, 4000);
 </script>
 </body>
 </html>

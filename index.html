@@ -1129,7 +1129,7 @@ function drawUlt() {
     if (e > 0 && e < 1) camShake = Math.max(camShake, 6);
   } else if (key === "dragon") {
     const fy = gy - Math.min(1, wu)*H*.26 - Math.sin(k*3)*8, fx = cx + Math.sin(k*1.7)*26; spr(fx, fy, sc*(.78 - .18*e), a*(.34 + sk), 1);
-    if (e > 0) fire(fx, fy - 70*sc*.5, [0, -1], H*.5, .8, 90, "rgba(255,240,170,1)", "rgba(255,120,30,1)", 1.7);
+    if (e > 0) { const my = fy + 4*sc*.5, len = Math.max(50, H*.55 - my); fire(fx, my, [0, 1], len, .45, 110, "rgba(255,240,170,1)", "rgba(255,120,30,1)", 1.7); glow(fx, H*.52, 90, "255,130,40", .55*a*Math.min(1, e*3)); }
   } else if (key === "monkey") {
     for (let i = 3; i >= 0; i--) { const x = cx + Math.sin(k*7 + i*1.6)*(i ? 70 : 20), y = gy - Math.abs(Math.sin(k*9 + i))*(30 + i*6); spr(x, y, sc*(.62 + (i ? 0 : .12)), a*(i ? .16 : .34), Math.sin(k*7 + i*1.6) > 0 ? 1 : -1, Math.sin(k*18 + i)*5); }
     for (let j = 0; j < Math.min(8, ult.hits != null ? ult.hits : Math.max(0, Math.floor((k - 1.1)/.15))); j++) { const age = k - (1.1 + j*.15); if (age < 0 || age > .35) continue; const x = W*(.2 + rnd(j)*.6), y = H*(.3 + rnd(j + 3)*.22); ctx.save(); ctx.globalAlpha = a*(1 - age/.35)*.8; ctx.strokeStyle = "rgba(255,247,174,1)"; ctx.lineWidth = 3; for (let r = 0; r < 8; r++) { ctx.beginPath(); ctx.moveTo(x + Math.cos(r*.785)*6, y + Math.sin(r*.785)*6); ctx.lineTo(x + Math.cos(r*.785)*(18 + age*50), y + Math.sin(r*.785)*(18 + age*50)); ctx.stroke(); } ctx.restore(); }
@@ -1310,7 +1310,7 @@ function drawBossHud() {
   ctx.restore();
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v43 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v44 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

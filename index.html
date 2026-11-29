@@ -149,7 +149,7 @@
     <button class="tab s" id="tabTavern" style="--i:3"><span>Tavern</span></button>
     <button class="tab s" id="tabAway" style="--i:1">Journey</button>
     <button class="tab s" id="tabForge" style="--i:2">Forge</button>
-    <div id="ver" style="position:absolute;left:50%;transform:translateX(-50%);bottom:46px;font:9px system-ui;color:rgba(255,255,255,.45);pointer-events:none"></div>
+    <div id="ver" style="position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 1px);font:bold 8px system-ui;color:rgba(255,255,255,.7);text-shadow:0 0 3px #000;pointer-events:none;z-index:40"></div>
     <div id="err"></div>
     <div id="chat" class="collapsed"><div id="chHead"><span class="t">Chat</span><span id="chPrev">Tap to chat</span><i id="chDot"></i><span id="chArrow">&#9650;</span></div><div id="chLog"></div><div id="chRow"><input id="chIn" maxlength="200" placeholder="Say something..." autocomplete="off" enterkeyhint="send"><button id="chSend" class="on">Send</button></div></div>
   </div>
@@ -1310,7 +1310,7 @@ function drawBossHud() {
   ctx.restore();
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v44 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v45"; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

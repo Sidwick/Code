@@ -598,7 +598,7 @@ function noteBuddies(list) { try { let b = buddyIds(); for (const m of list) { i
 async function pollEchoes() {
   const online = new Set(mates.map(m => m.id)), ids = buddyIds().filter(id => !online.has(id) && id !== myId());
   let next = [];
-  if (ids.length) { try { next = (await rpc("idle_heroes", { p_ids: ids })).filter(h => h.ago < 259200 && h.ago > 90 && h.id !== myId() && !(me && h.name === me.name) && !/^Guest\d+$/.test(h.name)); } catch (e) { return; } }
+  if (ids.length) { try { next = (await rpc("idle_heroes", { p_ids: ids })).filter(h => h.ago < 259200 && h.ago > 90 && h.id !== myId() && !(me && h.name === me.name) && !/^Guest\d+$/.test(h.name) && h.xp >= 100); } catch (e) { return; } }
   const key = a => a.map(x => x.id + ":" + x.class + ":" + x.name + ":" + (x.spirit || "")).join("|");
   if (key(next) !== key(echoes)) { echoes = next; buildParty(true); }
 }
@@ -895,7 +895,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v15 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v16 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -1001,6 +1001,7 @@ async function start() {
   if (!creds) { try { const m = document.cookie.match(/(?:^|; )idle_hero=([^;]+)/); if (m) creds = JSON.parse(decodeURIComponent(m[1])); } catch (e) {} }
   if (!creds) { const v = await idbGet("creds"); if (v && v.id) creds = v; }
   if (!creds) { try { const m = location.hash.match(/hero=([^&]+)/); if (m) creds = JSON.parse(decodeURIComponent(m[1])); } catch (e) {} }
+  try { if (creds && localStorage.getItem("pn_last_id") !== creds.id) { localStorage.setItem("pn_buddies", "[]"); localStorage.setItem("pn_last_id", creds.id); } } catch (e) {}
   try {
     if (!creds) { const secret = randomSecret(); const g = await rpc("idle_create_guest", { p_secret:secret, p_class:"auto" }); try { $("toast").style.display = "block"; $("toast").textContent = "New hero created. Already have a hero? Hero tab, then paste your code at the bottom."; } catch (x) {} creds = { id:g.id, secret }; }
     if (creds) { const j = JSON.stringify(creds);

@@ -63,12 +63,13 @@
   .stash span { font-weight:700; font-size:12px; }
   .toast { position:absolute; left:8px; right:8px; top:calc(env(safe-area-inset-top) + 98px); margin:0; z-index:4; font-size:12px; background:rgba(37,27,19,.88); }
   .tab { position:absolute; z-index:5; background:rgba(27,20,15,.62); color:var(--text); border:1px solid rgba(122,90,54,.8); backdrop-filter:blur(4px); font:700 11px/1 Georgia,serif; letter-spacing:1.4px; text-transform:uppercase; flex:none; padding:0; transition:opacity .2s; }
+  .tab.s { right:0; top:calc(50% - 168px + var(--i)*84px); width:28px; height:78px; writing-mode:vertical-rl; border-radius:12px 0 0 12px; border-right:none; }
   .tab.l, .tab.r { top:50%; transform:translateY(-50%); width:28px; height:96px; writing-mode:vertical-rl; }
   .tab.l { left:0; border-radius:0 12px 12px 0; border-left:none; } .tab.l span { transform:rotate(180deg); }
   .tab.r { right:0; border-radius:12px 0 0 12px; border-right:none; }
   .tab.b { left:12px; bottom:calc(env(safe-area-inset-bottom) + 14px); height:30px; width:132px; border-radius:15px; }
   .pn { position:fixed; z-index:8; background:rgba(27,20,15,.92); backdrop-filter:blur(8px); border:2px solid var(--edge); box-shadow:0 0 30px rgba(0,0,0,.55); transition:transform .28s cubic-bezier(.2,.8,.2,1); padding:14px 12px; overflow:auto; }
-  .pn.left { left:0; top:0; bottom:0; width:min(80vw,310px); border-left:none; border-radius:0 18px 18px 0; transform:translateX(-108%); padding-top:calc(env(safe-area-inset-top) + 14px); }
+  .pn.left { right:0; left:auto; top:0; bottom:0; width:min(80vw,310px); border-right:none; border-radius:18px 0 0 18px; transform:translateX(108%); padding-top:calc(env(safe-area-inset-top) + 14px); }
   .pn.bottom { left:50%; bottom:0; width:100%; max-width:520px; border-bottom:none; border-radius:18px 18px 0 0; transform:translate(-50%,108%); padding-bottom:calc(env(safe-area-inset-bottom) + 68px); max-height:56vh; }
   .pn.left.show { transform:none; } .pn.bottom.show { transform:translate(-50%,0); }
   #scrim { position:fixed; inset:0; z-index:7; background:rgba(0,0,0,.22); opacity:0; pointer-events:none; transition:opacity .25s; }
@@ -120,10 +121,10 @@
       <div><small><i style="background:#c084fc"></i>Mana</small><span id="mana">0</span></div>
     </div>
     <div class="toast" id="toast"></div>
-    <button class="tab l" id="tabHero"><span>Hero</span></button>
-    <button class="tab r" id="tabTavern"><span>Tavern</span></button>
-    <button class="tab b" id="tabAway">Journey</button>
-    <button class="tab f" id="tabForge">Forge</button>
+    <button class="tab s" id="tabHero" style="--i:0"><span>Hero</span></button>
+    <button class="tab s" id="tabTavern" style="--i:3"><span>Tavern</span></button>
+    <button class="tab s" id="tabAway" style="--i:1">Journey</button>
+    <button class="tab s" id="tabForge" style="--i:2">Forge</button>
     <div id="ver" style="position:absolute;left:50%;transform:translateX(-50%);bottom:4px;font:9px system-ui;color:rgba(255,255,255,.45);pointer-events:none"></div>
     <div id="err"></div>
   </div>
@@ -1104,7 +1105,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v31 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v32 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

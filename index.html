@@ -823,13 +823,16 @@ setInterval(flushSpend, 5000);
 const ULT = { elephant:{ n:"EARTHSHAKER STAMPEDE" }, bear:{ n:"MOUNTAIN MAUL" }, monkey:{ n:"THOUSAND FISTS" }, wolf:{ n:"MOONLIT HOWL" }, tiger:{ n:"PHANTOM POUNCE" }, fox:{ n:"SPIRIT FLAME" }, dragon:{ n:"DRAGON'S FURY" }, owl:{ n:"MIDNIGHT VERDICT" } };
 const ULT_COL = { healer:"110,231,183", tank:"125,211,252", damage:"252,129,129", archer:"253,224,71", mage:"167,139,250" };
 let ult = null;
-function ultThr(h) { const mana = (h.res && h.res.mana) || 0; return Math.max(3, 7 - Math.min(2, Math.floor(stage/25)) - (notesN >= 4 ? 1 : 0) - (notesN >= 8 ? 1 : 0) - (mana >= 100 ? 1 : 0)); }
+function ultThr(h) { const mana = (h.res && h.res.mana) || 0; return Math.max(12, 30 - Math.min(10, Math.floor(stage/5)) - Math.floor(Math.min(12, notesN)/2) - (mana >= 100 ? 2 : 0)); }
+let ultCd = 40;
 function startUlt(h) {
   const key = h.sp || DEFAULT_SPIRIT[h.cls] || "owl"; if (!ULT[key]) return false;
+  ultCd = Math.max(20, 50 - stage);
   ult = { key, name:(h.cls === "healer" ? "SPIRIT BLOOM" : ULT[key].n), who:h.tag || "", cls:h.cls, t:0, fired:false, h };
   pushEv(["u", h.id, key, h.tag || "", h.cls]); return true;
 }
 function ultStep(dt) {
+  if (ultCd > 0) ultCd -= dt;
   if (!ult) return; ult.t += dt;
   if (!ult.fired && ult.t > .95) {
     ult.fired = true; camShake = Math.max(camShake, 16);
@@ -844,16 +847,16 @@ function ultStep(dt) {
 function drawUlt() {
   if (!ult) return; const k = ult.t, a = Math.min(1, k/.35)*Math.min(1, (2.3-k)/.5), col = ULT_COL[ult.cls] || "120,200,255", S = SPIRITS[ult.key] || SPIRITS.dragon;
   ctx.save();
-  ctx.fillStyle = "rgba(3,8,22," + (.66*a) + ")"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(3,8,22," + (.26*a) + ")"; ctx.fillRect(0, 0, W, H);
   const cx = W/2, cy = H*.66, sc = Math.min(W/70, H/150)*(.86 + .14*Math.min(1, k/.5));
-  const g = ctx.createRadialGradient(cx, cy - 60*sc, 4, cx, cy - 60*sc, 150*sc); g.addColorStop(0, "rgba(" + col + "," + (.55*a) + ")"); g.addColorStop(1, "rgba(" + col + ",0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = a*(.78 + Math.sin(k*40)*.07);
+  const g = ctx.createRadialGradient(cx, cy - 60*sc, 4, cx, cy - 60*sc, 150*sc); g.addColorStop(0, "rgba(" + col + "," + (.3*a) + ")"); g.addColorStop(1, "rgba(" + col + ",0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = a*(.36 + Math.sin(k*40)*.05);
   ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(0, -27);
   const fake = { ph:0, cls:ult.cls, sp:ult.key, lift:0, hp:1, max:1, ghost:false }; try { animalSprite(fake, S, { sw:Math.sin(k*9)*3, wind:Math.sin(k*3)*2, swing:k > .9 ? 1 : 0 }); } catch (e) {}
   ctx.restore();
-  ctx.globalAlpha = a*.22; ctx.fillStyle = "rgba(" + col + ",1)"; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1.4);
+  ctx.globalAlpha = a*.1; ctx.fillStyle = "rgba(" + col + ",1)"; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1.4);
   ctx.globalAlpha = a; ctx.strokeStyle = "rgba(" + col + ",.8)"; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const r = ((k*1.2 + i/3) % 1); ctx.globalAlpha = a*(1 - r)*.7; ctx.beginPath(); ctx.ellipse(cx, cy + 6*sc, 20*sc + r*60*sc, 6*sc + r*16*sc, 0, 0, Math.PI*2); ctx.stroke(); }
-  if (k > .9) { const f = Math.max(0, 1 - (k - .9)/.5); ctx.globalAlpha = f*.9; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); const bm = Math.min(1, (k - .9)/.15); ctx.globalAlpha = Math.max(0, 1 - (k - .9)/1.0); const bg = ctx.createLinearGradient(0, cy, 0, 0); bg.addColorStop(0, "rgba(" + col + ",.9)"); bg.addColorStop(1, "rgba(255,255,255,.95)"); ctx.fillStyle = bg; ctx.fillRect(cx - 34*bm, 0, 68*bm, cy - 40*sc); }
+  if (k > .9) { const f = Math.max(0, 1 - (k - .9)/.5); ctx.globalAlpha = f*.45; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); const bm = Math.min(1, (k - .9)/.15); ctx.globalAlpha = Math.max(0, 1 - (k - .9)/1.0); const bg = ctx.createLinearGradient(0, cy, 0, 0); bg.addColorStop(0, "rgba(" + col + ",.9)"); bg.addColorStop(1, "rgba(255,255,255,.95)"); ctx.fillStyle = bg; ctx.fillRect(cx - 34*bm, 0, 68*bm, cy - 40*sc); }
   ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.85)";
   const ty = Math.round(H*.2); ctx.font = "bold 12px system-ui"; ctx.fillStyle = "#bae6fd"; ctx.strokeText("ULTIMATE", cx, ty); ctx.fillText("ULTIMATE", cx, ty);
   ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff7ae"; ctx.strokeText(ult.name, cx, ty + 28); ctx.fillText(ult.name, cx, ty + 28);
@@ -862,7 +865,7 @@ function drawUlt() {
 }
 function act(h) {
   const c = CL[h.cls], mul = h.comp ? .6 : 1, hp = P(h.lane, h.z), pw = POWER[h.cls];
-  if (!h.ghost && h.hp > 0 && front()) { h.atkN = (h.atkN || 0) + 1; if (h.atkN >= ultThr(h) && !ult) { h.atkN = 0; if (startUlt(h)) return; } }
+  if (!h.ghost && h.hp > 0 && front()) { h.atkN = (h.atkN || 0) + 1; if (h.atkN >= ultThr(h) && !ult && ultCd <= 0) { h.atkN = 0; if (startUlt(h)) return; } }
   if (pw && h.powCd <= 0 && canPay(h, pw.res, pw.cost)) {
     if (pw.kind === "mass") {
       if (liveParty().filter(a => a.hp < a.max*.8).length >= 2) {
@@ -939,7 +942,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v19 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v20 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

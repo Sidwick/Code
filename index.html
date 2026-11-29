@@ -142,7 +142,7 @@
     <button data-t="fight">Fight</button><button data-t="wood">Wood</button><button data-t="stone">Stone</button><button data-t="fish">Fish</button><button data-t="magic">Magic</button></div></div>
   <div class="hint" id="rate"></div>
   <div class="hint" style="color:#fde68a">Patch the pirate waits at stage 120. Beat bosses to find his notes. They reveal how to hurt him (Tavern, Notes tab). More notes, more damage on Patch.</div>
-  <div class="hint">Wood fuels volleys, stone fuels stomps and flurries, fish are meals, mana fuels spells. XP makes everyone stronger: tanks gain armor and health, healers heal more, everyone else hits harder. Powers and meals spend your stash. Epic bosses appear at random.</div>
+  <div class="hint">Powers cost mana, which slowly refills on its own (a Bear pays with health and heals by hitting). Fish restore health and mana when you run low. Stone and wood are crafting materials. XP makes everyone stronger: tanks gain armor and health, healers heal more, everyone else hits harder. Epic bosses appear at random.</div>
 </div>
 <div id="board"><div class="sheet">
   <button class="x" id="bclose">×</button>
@@ -155,7 +155,7 @@
 const SB_URL = "https://rfltqvpqxkvqftqtziuv.supabase.co";
 const SB_KEY = "sb_publishable_8PpzJbCoLyk41xtjKJV-oQ_ACnBgHSM";
 const LS = "idle_realm_guest_v1", LS_STAGE = "idle_realm_stage_v1";
-const RATES = { fight:"+40 gold and +120 XP per hour (XP makes everyone stronger)", wood:"+90 wood per hour (Archers spend wood on Volleys)", stone:"+70 stone per hour (Tanks Stomp and Fighters Flurry using stone)", fish:"+60 fish per hour (eaten automatically when your health drops below 25%)", magic:"+60 mana per hour (fuels Mage fireballs, Healer mass heals and self-heals)" };
+const RATES = { fight:"+40 gold and +120 XP per hour (XP makes everyone stronger)", wood:"+90 wood per hour (crafting material)", stone:"+70 stone per hour (crafting material)", fish:"+60 fish per hour (eaten automatically when health or mana runs low)", magic:"+60 mana per hour (raises your max mana)" };
 let me = null, creds = null;
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString();
@@ -354,7 +354,7 @@ function drawHero(h, p) {
     for (let i = 0; i < 3; i++) { const a = t*2 + i*2.1; ctx.fillStyle = "rgba(200,255,230,.8)"; circle(15.5 + Math.cos(a)*9, -24 + Math.sin(a)*5 - 3, 1.1); }
   } else animalSprite(h, SPIRITS[h.sp || DEFAULT_SPIRIT[h.cls]], { sw, wind, swing });
   ctx.restore();
-  if (!h.ghost && h.hp > 0) { bar(p.x-15*p.s, p.y-68*p.s, 30*p.s, h.hp/h.max, "#4ade80"); }
+  if (!h.ghost && h.hp > 0) { bar(p.x-15*p.s, p.y-68*p.s, 30*p.s, h.hp/h.max, "#4ade80"); if (h.mpMax && !isBear(h)) bar(p.x-15*p.s, p.y-68*p.s + 5, 30*p.s, (h.mp || 0)/h.mpMax, "#60a5fa"); }
   labelQ.push({ tag:h.tag, p, zz:!!h.echo, ch:(!h.ghost && h.hp > 0) ? Math.min(1, (h.atkN||0)/ultThr(h)) : -1 });
 }
 let labelQ = [];
@@ -660,7 +660,7 @@ function synergiesFor(members) {
 }
 function buildParty(keep) {
   const cls = me ? me.class : "damage", old = party.slice();
-  const mk = (id, c, tag, comp, ph, st) => { const k = comp ? { hpM:1, atkM:1, healM:1, armM:1 } : perks(c, st), mx = Math.round(CL[c].hp*k.hpM); return { id, cls:c, tag, comp, ghost:false, ph, max:mx, hp:mx, atkM:k.atkM, healM:k.healM, armM:(k.armM || 1), sp:(comp ? DEFAULT_SPIRIT[c] : spiritOf(c, st && st.spirit)), res:(comp || !st ? null : { stone:Math.max(0,(st.stone||0)-(st === me ? pend.stone : 0)), wood:Math.max(0,(st.wood||0)-(st === me ? pend.wood : 0)), fish:Math.max(0,(st.fish||0)-(st === me ? pend.fish : 0)), mana:Math.max(0,(st.mana||0)-(st === me ? pend.mana : 0)) }), powCd:3 + Math.random()*4, mealCd:0, cd:Math.random()*CL[c].rate, lift:0, lane:0, z:.9 }; };
+  const mk = (id, c, tag, comp, ph, st) => { const pm = 60 + (comp || !st ? 0 : Math.min(40, Math.floor((st.mana||0)/20))), k = comp ? { hpM:1, atkM:1, healM:1, armM:1 } : perks(c, st), mx = Math.round(CL[c].hp*k.hpM); return { id, cls:c, tag, comp, ghost:false, ph, max:mx, hp:mx, mp:pm, mpMax:pm, atkM:k.atkM, healM:k.healM, armM:(k.armM || 1), sp:(comp ? DEFAULT_SPIRIT[c] : spiritOf(c, st && st.spirit)), res:(comp || !st ? null : { stone:Math.max(0,(st.stone||0)-(st === me ? pend.stone : 0)), wood:Math.max(0,(st.wood||0)-(st === me ? pend.wood : 0)), fish:Math.max(0,(st.fish||0)-(st === me ? pend.fish : 0)), mana:Math.max(0,(st.mana||0)-(st === me ? pend.mana : 0)) }), powCd:3 + Math.random()*4, mealCd:0, cd:Math.random()*CL[c].rate, lift:0, lane:0, z:.9 }; };
   let members = [ mk(myId(), cls, me ? me.name : "You", false, 0, me) ];
   mates.slice(0,3).forEach((m,i) => members.push(mk(m.id, m.class, m.name, false, 1.7 + i*1.3, m)));
   echoes.filter(h => !mates.some(m => m.id === h.id)).forEach((h, i) => { if (members.length < 4) { const e = mk(h.id, h.class, h.name, true, 2 + i*1.2, h); e.sp = spiritOf(h.class, h.spirit); e.echo = true; members.push(e); } });
@@ -670,7 +670,7 @@ function buildParty(keep) {
   const SY = synergiesFor(members); SYN = SY.o;
   for (const m of members) { m.atkM *= SY.o.atk*((m.cls === "damage" || m.cls === "archer" || m.cls === "tank") ? SY.o.phys : 1); m.healM *= SY.o.heal; }
   { const el = document.getElementById("syn"); if (el) el.textContent = SY.names.length ? "Synergy: " + SY.names.join(" · ") : "Team up with friends and match spirit animals for synergy bonuses."; }
-  members = members.map(o => { const f = keep ? old.find(q => q.id === o.id && q.cls === o.cls && !q.ghost) : null; if (f) { f.tag = o.tag; f.atkM = o.atkM; f.healM = o.healM; f.armM = o.armM; f.sp = o.sp; f.res = o.res; f.max = o.max; f.hp = Math.min(f.hp, f.max); return f; } return o; });
+  members = members.map(o => { const f = keep ? old.find(q => q.id === o.id && q.cls === o.cls && !q.ghost) : null; if (f) { f.tag = o.tag; f.atkM = o.atkM; f.healM = o.healM; f.armM = o.armM; f.mpMax = o.mpMax; f.mp = (f.mp == null) ? o.mp : Math.min(f.mp, o.mpMax); f.sp = o.sp; f.res = o.res; f.max = o.max; f.hp = Math.min(f.hp, f.max); return f; } return o; });
   formation(members);
   const ghosts = Math.min(2, 4 - members.length);
   for (let i = 0; i < ghosts; i++) members.push({ id:"ghost"+i, cls:"healer", tag:"", comp:false, ghost:true, ph:3+i, max:1, hp:1, cd:9, lift:0, lane:i ? .86 : -.86, z:.91 });
@@ -687,8 +687,8 @@ async function pollMates() {
 }
 /* ----- shared fight: one phone runs the battle, the others display it ----- */
 function snapshot() {
-  const hp = {}; for (const q of party) if (!q.ghost) hp[q.id] = Math.round(q.hp);
-  return { stage, kills, spawnIn:+Math.max(0,spawnIn).toFixed(2), banner: banner ? banner.txt : null, hp, ev: evOut.slice(-14),
+  const hp = {}, mp = {}; for (const q of party) if (!q.ghost) { hp[q.id] = Math.round(q.hp); mp[q.id] = Math.round(q.mp || 0); }
+  return { stage, kills, spawnIn:+Math.max(0,spawnIn).toFixed(2), banner: banner ? banner.txt : null, hp, mp, ev: evOut.slice(-14),
     mons: mons.map(m => ({ type:m.type, boss:!!m.boss, epic:!!m.epic, patch:!!m.patch, name:m.name, size:m.size, lane:m.lane, z:+m.z.toFixed(3), max:m.max, hp:Math.round(m.hp) })) };
 }
 function loadSnap(s) { // a phone that becomes the leader continues from the last shared state
@@ -696,6 +696,7 @@ function loadSnap(s) { // a phone that becomes the leader continues from the las
   mons = s.mons.map(sm => ({ type:sm.type, boss:sm.boss, epic:sm.epic, patch:sm.patch, name:sm.name, size:sm.size, lane:sm.lane, z:sm.z, max:sm.max, hp:sm.hp,
     atk: sm.boss ? 7+stage*1.1 : 3+stage*.8, rate: sm.boss ? 2 : 1.5, cd:1, shake:0, flash:0 }));
   for (const q of party) if (!q.ghost && s.hp && s.hp[q.id] != null) q.hp = Math.min(q.max, s.hp[q.id]);
+  for (const q of party) if (!q.ghost && s.mp && s.mp[q.id] != null) q.mp = Math.min(q.mpMax || 60, s.mp[q.id]);
 }
 function applySnap(s) { // followers show what the leader's phone is simulating
   applyEv(s);
@@ -718,10 +719,11 @@ function applySnap(s) { // followers show what the leader's phone is simulating
   for (const o of mons) { if (!o.matched && o.hp > 0) { const q = P(o.lane, o.z); fx.push({ type:"puff", x:q.x, y:q.y-20*q.s*o.size, s:q.s*o.size, life:.4 }); } delete o.matched; }
   for (const o of next) delete o.matched;
   mons = next;
+  for (const q of party) if (!q.ghost && s.mp && s.mp[q.id] != null) q.mp = s.mp[q.id];
   for (const q of party) if (!q.ghost && s.hp && s.hp[q.id] != null) {
     const d = s.hp[q.id] - q.hp, pp = P(q.lane, q.z);
     if (d < -.5) { float(pp.x, pp.y-78*pp.s, String(Math.round(d)), "#fca5a5"); fx.push({ type:"hit", x:pp.x, y:pp.y-30*pp.s, life:.2 }); }
-    else if (d > .5 && q.hp > 0) float(pp.x, pp.y-78*pp.s, "+" + Math.round(d), "#6ee7b7");
+    else if (d > 2.5 && q.hp > 0) float(pp.x, pp.y-78*pp.s, "+" + Math.round(d), "#6ee7b7");
     q.hp = s.hp[q.id];
   }
   if (s.banner && (!banner || banner.txt !== s.banner)) banner = { txt:s.banner, life:1.4 };
@@ -765,7 +767,10 @@ function shot(a, tp, size) {
   fx.push({ type:"spark", x:x2, y:y2, s:tp.s, col, life:.35 });
 }
 let SYN = { atk:1, heal:1, phys:1, stomp:1, fire:1, cd:1 };
-const POWER = { tank:{res:"stone",cost:1,kind:"stomp"}, damage:{res:"stone",cost:1,kind:"flurry"}, archer:{res:"wood",cost:1,kind:"volley"}, mage:{res:"mana",cost:2,kind:"fire"}, healer:{res:"mana",cost:2,kind:"mass"} };
+const POWER = { tank:{mp:18,kind:"stomp"}, damage:{mp:14,kind:"flurry"}, archer:{mp:14,kind:"volley"}, mage:{mp:20,kind:"fire"}, healer:{mp:22,kind:"mass"} };
+const isBear = h => h.cls === "tank" && h.sp === "bear";
+const canCast = (h, pw) => isBear(h) ? h.hp > h.max*.4 : (h.mp || 0) >= pw.mp;
+function payCast(h, pw) { if (isBear(h)) { const c = Math.max(1, Math.round(h.max*.1)); h.hp -= c; const q = P(h.lane, h.z); float(q.x, q.y-78*q.s, "-" + c, "#fca5a5"); } else h.mp = Math.max(0, (h.mp || 0) - pw.mp); }
 const NOTES = [
   "v0.1: Parrot nerfed. He squawks when I am hurt. Do not tell the heroes.",
   "v0.2: Eye patch strapped tight. Blind spot on the left. My left. Ugh.",
@@ -842,11 +847,12 @@ function mealFx(h, kind, v) {
   fx.push({ type:"aura", x:q.x, y:q.y, s:q.s, life:.7, max:.7, col }); fx.push({ type:"glow", x:q.x, y:q.y-30*q.s, col, a:.1, life:.4, max:.4 }); h.lift = .1;
 }
 function emergency(h, dt) {
-  h.mealCd -= dt; if (h.mealCd > 0 || h.hp <= 0 || h.hp >= h.max*.25) return;
-  const caster = h.cls === "mage" || h.cls === "healer", res = caster ? "mana" : "fish", cost = caster ? 3 : 1;
-  if (!canPay(h, res, cost)) return;
-  spend(h, res, cost); h.mealCd = 5; const v = Math.round(h.max*(caster ? .4 : .35)); h.hp = Math.min(h.max, h.hp + v);
-  const kind = caster ? "selfheal" : "meal"; mealFx(h, kind, v); pushEv(["m", h.id, kind]);
+  h.mealCd -= dt; if (h.mealCd > 0 || h.hp <= 0) return;
+  const lowHp = h.hp < h.max*.25, lowMp = !isBear(h) && (h.mp || 0) < (h.mpMax || 60)*.12;
+  if (!lowHp && !lowMp) return;
+  if (!canPay(h, "fish", 1)) return;
+  spend(h, "fish", 1); h.mealCd = 5; const v = Math.round(h.max*.35); h.hp = Math.min(h.max, h.hp + v); h.mp = Math.min(h.mpMax || 60, (h.mp || 0) + Math.round((h.mpMax || 60)*.5));
+  mealFx(h, "meal", v); pushEv(["m", h.id, "meal"]);
 }
 function powerFx(h, kind, tg) {
   const hp = P(h.lane, h.z), tp = tg ? P(tg.lane, tg.z) : null, sz = tg ? tp.s*tg.size : 1, tx = tp ? tp.x : 0, ty = tp ? tp.y - 26*tp.s*tg.size : 0;
@@ -983,14 +989,14 @@ function drawUlt() {
 function act(h) {
   const c = CL[h.cls], mul = h.comp ? .6 : 1, hp = P(h.lane, h.z), pw = POWER[h.cls];
   if (!h.ghost && h.hp > 0 && front()) { h.atkN = (h.atkN || 0) + 1; if (h.atkN >= ultThr(h) && !ult && ultCd <= 0) { h.atkN = 0; if (startUlt(h)) return; } }
-  if (pw && h.powCd <= 0 && canPay(h, pw.res, pw.cost)) {
+  if (pw && h.powCd <= 0 && canCast(h, pw)) {
     if (pw.kind === "mass") {
       if (liveParty().filter(a => a.hp < a.max*.8).length >= 2) {
-        spend(h, pw.res, pw.cost); h.powCd = (6 + Math.random()*3)*SYN.cd; const v0 = Math.round(c.heal*mul*(h.healM||1)*1.6);
+        payCast(h, pw); h.powCd = (6 + Math.random()*3)*SYN.cd; const v0 = Math.round(c.heal*mul*(h.healM||1)*1.6);
         for (const a of liveParty()) { a.hp = Math.min(a.max, a.hp + v0); const q = P(a.lane, a.z); float(q.x, q.y-78*q.s, "+" + v0, "#6ee7b7"); }
         powerFx(h, "mass", null); pushEv(["p", h.id, "mass", 0, ""]); h.lift = .15; return;
       }
-    } else { const tg0 = front(); if (tg0) { spend(h, pw.res, pw.cost); h.powCd = (6 + Math.random()*3)*SYN.cd; applyPower(h, pw.kind, tg0); return; } }
+    } else { const tg0 = front(); if (tg0) { payCast(h, pw); h.powCd = (6 + Math.random()*3)*SYN.cd; applyPower(h, pw.kind, tg0); return; } }
   }
   if (h.cls === "healer") {
     const hurt = liveParty().sort((a,b) => a.hp/a.max - b.hp/b.max)[0];
@@ -998,7 +1004,7 @@ function act(h) {
   }
   const tg = front(); if (!tg) return;
   const crit = Math.random() < .12, v = Math.max(1, Math.round(c.atk*mul*(h.atkM||1)*(0.85+Math.random()*.3)))*(crit ? 2 : 1), mp = P(tg.lane, tg.z);
-  { const pv = tg.patch ? Math.max(1, Math.round(v*patchMult())) : v; tg.hp -= pv; } tg.flash = .15; tg.shake = 4; h.lift = KIND[h.cls] === "melee" ? .22 : .1;
+  { const pv = tg.patch ? Math.max(1, Math.round(v*patchMult())) : v; tg.hp -= pv; if (isBear(h) && h.hp > 0) { const lh = Math.max(1, Math.round(pv*.2)); h.hp = Math.min(h.max, h.hp + lh); const qh = P(h.lane, h.z); float(qh.x, qh.y-78*qh.s, "+" + lh, "#6ee7b7"); } } tg.flash = .15; tg.shake = 4; h.lift = KIND[h.cls] === "melee" ? .22 : .1;
   float(mp.x, mp.y-70*mp.s*tg.size, "-"+v+(crit ? "!" : ""), crit ? "#fde047" : "#fff");
   shot(h, mp, tg.size);
 }
@@ -1022,7 +1028,7 @@ function step(dt) {
   speed += ((engaged ? .1 : 1) - speed) * Math.min(1, dt*3); off = (off + dt*.28*speed) % 1;
   if (spawnIn > 0) { spawnIn -= dt; if (spawnIn <= 0) spawn(); } else if (!mons.length) spawn();
   for (const h of party) { h.lift *= .8; if (h.ghost || h.hp <= 0) continue;
-    h.powCd -= dt; emergency(h, dt);
+    h.powCd -= dt; emergency(h, dt); h.hp = Math.min(h.max, h.hp + h.max*.004*dt); if (h.mpMax) h.mp = Math.min(h.mpMax, (h.mp == null ? h.mpMax : h.mp) + 1.6*dt);
     h.cd -= dt; if (h.cd <= 0) { h.cd = CL[h.cls].rate*(0.9+Math.random()*.2); act(h); } }
   for (const m of mons) {
     m.flash -= dt; m.shake *= .8;
@@ -1059,7 +1065,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v29 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v30 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

@@ -590,6 +590,34 @@ function wxLayer(kind, a) {
   ctx.restore();
 }
 function drawWeather() { const w = wxNow(); wxLayer(w.prev, 1 - w.f); wxLayer(w.cur, w.f); const lab = w.lab; if (wxK.lab !== lab) { wxK.lab = lab; const el = $("wx"); if (el) el.textContent = lab; } }
+function drawLight() {
+  try {
+    const B = BN; if (!B || !B.shaft) return;
+    const tt = performance.now()/1000, sx = B.sunX, sy = HZ + B.sunY, L = H*1.1;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 5; i++) {
+      const a0 = 1.12 + i*.21 + Math.sin(tt*.22 + i*1.7)*.05, w = .05 + (i % 2)*.03, k = .06 + .03*Math.sin(tt*.55 + i*2.1);
+      const g = ctx.createLinearGradient(sx, sy, sx + Math.cos(a0)*L, sy + Math.sin(a0)*L);
+      g.addColorStop(0, al(B.shaft, k)); g.addColorStop(.6, al(B.shaft, k*.35)); g.addColorStop(1, al(B.shaft, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a0 - w)*L, sy + Math.sin(a0 - w)*L); ctx.lineTo(sx + Math.cos(a0 + w)*L, sy + Math.sin(a0 + w)*L); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    ctx.save(); const hg = ctx.createLinearGradient(0, HZ - 30, 0, HZ + 110); hg.addColorStop(0, al(B.fog, 0)); hg.addColorStop(.35, al(B.fog, .16)); hg.addColorStop(1, al(B.fog, 0)); ctx.fillStyle = hg; ctx.fillRect(0, HZ - 30, W, 140); ctx.restore();
+  } catch (e) {}
+}
+function drawGroundGlow() {
+  try {
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (const h of party) {
+      if (h.ghost || h.hp <= 0 || !CL[h.cls]) continue;
+      const p = P(h.lane, h.z), c = CL[h.cls].beam || "#ffffff", r = 34*p.s;
+      ctx.save(); ctx.translate(p.x, p.y + 1); ctx.scale(1, .32);
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r); g.addColorStop(0, al(c, .26)); g.addColorStop(1, al(c, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2); ctx.fill(); ctx.restore();
+    }
+    ctx.restore();
+  } catch (e) {}
+}
 function drawVignette() {
   const v = ctx.createRadialGradient(W/2,H*.52,H*.35,W/2,H*.52,H*.78); v.addColorStop(0,al(BN.vig,0)); v.addColorStop(1,al(BN.vig,.5)); ctx.fillStyle = v; ctx.fillRect(0,0,W,H);
 }
@@ -1027,7 +1055,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v27 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v28 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -1036,6 +1064,7 @@ function draw() {
   for (const o of FL) { const z = ((o.ph + off*.9) % 1); items.push({ z, f:() => drawFlower(o) }); }
   for (const m of mons) if (m.z > .02) items.push({ z:m.z, f:() => drawMon(m, P(m.lane, m.z)) });
   for (const h of party) items.push({ z:h.z, f:() => drawHero(h, P(h.lane, h.z)) });
+  drawGroundGlow();
   labelQ = []; items.sort((a,b) => a.z - b.z); for (const it of items) it.f();
   ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,6,4,.75)"; ctx.fillStyle = "#f3e9d7";
   for (const l of labelQ) { ctx.font = "bold " + Math.max(9, 10*l.p.s) + "px system-ui"; const y = l.p.y + 12*l.p.s + 4; ctx.strokeText(l.tag, l.p.x, y); ctx.fillText(l.tag, l.p.x, y); if (l.ch >= 0) { const bw = 26*l.p.s, by = y + 4*l.p.s; ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(l.p.x - bw/2, by, bw, 3); ctx.fillStyle = l.ch >= 1 ? "#fde047" : "#7dd3fc"; ctx.fillRect(l.p.x - bw/2, by, bw*l.ch, 3); ctx.fillStyle = "#f3e9d7"; } 
@@ -1073,6 +1102,7 @@ function draw() {
   for (const f of floats) { ctx.globalAlpha = Math.max(0,Math.min(1,f.life*1.5)); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.strokeText(f.txt, f.x, f.y); ctx.fillStyle = f.col; ctx.fillText(f.txt, f.x, f.y); }
   ctx.globalAlpha = 1;
   drawFore();
+  drawLight();
   drawWeather();
   drawVignette();
   ctx.restore();

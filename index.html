@@ -961,7 +961,7 @@ function applyEv(s) {
 function grantMine(g) { for (const k in g) { lootPend[k] = (lootPend[k] || 0) + g[k]; lootTot[k] = (lootTot[k] || 0) + g[k]; } showLoot(); }
 function showLoot() { if (!me) return; for (const k of ["xp","gold","wood","stone","fish","mana"]) $(k).textContent = fmt(Math.max(0, (me[k] || 0) - (pend[k] || 0) + (lootPend[k] || 0))); }
 function addLoot(kind, n) { lootPend[kind] += n; lootTot[kind] = (lootTot[kind] || 0) + n; showLoot(); const q = P(0, .83); float(q.x + (Math.random()-.5)*60, q.y - 110*q.s, "+" + n + " " + kind, "#fde68a"); }
-async function flushLoot() { if (!creds) return; const c = (k, m) => Math.min(lootPend[k] || 0, m), g = { xp:c("xp",500), stone:c("stone",25), wood:c("wood",25), fish:c("fish",25), mana:c("mana",25) }; if (!(g.xp || g.stone || g.wood || g.fish || g.mana)) return; try { const r = await rpc("idle_grant", { p_id:creds.id, p_secret:creds.secret, p_xp:g.xp, p_stone:g.stone, p_wood:g.wood, p_fish:g.fish, p_mana:g.mana }); for (const k in g) lootPend[k] -= g[k]; render(r); } catch (e) {} }
+async function flushLoot() { if (!creds) return; const c = (k, m) => Math.min(lootPend[k] || 0, m), g = { xp:c("xp",500), stone:c("stone",25), wood:c("wood",25), fish:c("fish",25), mana:c("mana",25) }; if (!(g.xp || g.stone || g.wood || g.fish || g.mana)) return; try { const r = await rpc("idle_grant", { p_id:creds.id, p_secret:creds.secret, p_xp:g.xp, p_stone:g.stone, p_wood:g.wood, p_fish:g.fish, p_mana:g.mana, p_echo:(party || []).filter(h => h.echo).map(h => h.id) }); for (const k in g) lootPend[k] -= g[k]; render(r); } catch (e) {} }
 setInterval(flushLoot, 10000);
 async function flushSpend() {
   const b = Object.assign({}, pend); if (!creds || !(b.stone || b.wood || b.fish || b.mana)) return;
@@ -1130,7 +1130,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v34 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v35 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

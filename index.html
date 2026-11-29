@@ -348,7 +348,7 @@ function drawHero(h, p) {
   } else animalSprite(h, SPIRITS[h.sp || DEFAULT_SPIRIT[h.cls]], { sw, wind, swing });
   ctx.restore();
   if (!h.ghost && h.hp > 0) { bar(p.x-15*p.s, p.y-68*p.s, 30*p.s, h.hp/h.max, "#4ade80"); }
-  labelQ.push({ tag:h.tag, p, zz:!!h.echo });
+  labelQ.push({ tag:h.tag, p, zz:!!h.echo, ch:(!h.ghost && h.hp > 0) ? Math.min(1, (h.atkN||0)/ultThr(h)) : -1 });
 }
 let labelQ = [];
 
@@ -801,8 +801,9 @@ function applyEv(s) {
     const key = e[e.length - 1]; if (seenEv.has(key)) continue; seenEv.add(key); if (seenEv.size > 300) seenEv.delete(seenEv.values().next().value);
     if (e[0] === "s") { if (e[1] === myId() && pend[e[2]] != null) pend[e[2]] += e[3]; }
     else if (e[0] === "p") { const h = party.find(q => q.id === e[1]); if (!h) continue; const tg = mons.find(m => m.lane === e[3] && m.type === e[4] && m.hp > 0) || front(); h.lift = .25; powerFx(h, e[2], tg); }
+    else if (e[0] === "u") { if (!ult) ult = { key:e[2], name:(e[4] === "healer" ? "SPIRIT BLOOM" : (ULT[e[2]] || ULT.dragon).n), who:e[3] || "", cls:e[4] || (SPIRITS[e[2]] || SPIRITS.dragon).cls, t:0, fired:true, h:null }; }
     else if (e[0] === "n") { foundNote(); }
-    else if (e[0] === "p") { patchDown = true; saveNotes(); }
+    else if (e[0] === "pd") { patchDown = true; saveNotes(); }
     else if (e[0] === "l") { addLoot(e[1], e[2]); }
     else if (e[0] === "r") { grantMine({ xp:e[2], stone:e[3], wood:e[4], fish:e[5], mana:e[6] }); if (!banner || banner.txt.indexOf("EPIC") < 0) banner = { txt:"EPIC BOSS DEFEATED! Rewards claimed", life:3 }; }
     else if (e[0] === "m") { const h = party.find(q => q.id === e[1]); if (h) mealFx(h, e[2], null); }
@@ -819,8 +820,49 @@ async function flushSpend() {
   try { render(await rpc("idle_spend", { p_id:creds.id, p_secret:creds.secret, p_stone:b.stone, p_wood:b.wood, p_fish:b.fish, p_mana:b.mana })); } catch (e) { for (const k in b) pend[k] += b[k]; }
 }
 setInterval(flushSpend, 5000);
+const ULT = { elephant:{ n:"EARTHSHAKER STAMPEDE" }, bear:{ n:"MOUNTAIN MAUL" }, monkey:{ n:"THOUSAND FISTS" }, wolf:{ n:"MOONLIT HOWL" }, tiger:{ n:"PHANTOM POUNCE" }, fox:{ n:"SPIRIT FLAME" }, dragon:{ n:"DRAGON'S FURY" }, owl:{ n:"MIDNIGHT VERDICT" } };
+const ULT_COL = { healer:"110,231,183", tank:"125,211,252", damage:"252,129,129", archer:"253,224,71", mage:"167,139,250" };
+let ult = null;
+function ultThr(h) { const mana = (h.res && h.res.mana) || 0; return Math.max(3, 7 - Math.min(2, Math.floor(stage/25)) - (notesN >= 4 ? 1 : 0) - (notesN >= 8 ? 1 : 0) - (mana >= 100 ? 1 : 0)); }
+function startUlt(h) {
+  const key = h.sp || DEFAULT_SPIRIT[h.cls] || "owl"; if (!ULT[key]) return false;
+  ult = { key, name:(h.cls === "healer" ? "SPIRIT BLOOM" : ULT[key].n), who:h.tag || "", cls:h.cls, t:0, fired:false, h };
+  pushEv(["u", h.id, key, h.tag || "", h.cls]); return true;
+}
+function ultStep(dt) {
+  if (!ult) return; ult.t += dt;
+  if (!ult.fired && ult.t > .95) {
+    ult.fired = true; camShake = Math.max(camShake, 16);
+    if (ult.h) { const h = ult.h, cl = h.cls, base = CL[cl].atk*(h.comp ? .6 : 1)*(h.atkM||1), mult = { tank:3, damage:9, archer:6, mage:8, healer:2 }[cl] || 6;
+      const dmg = (m, k) => { const v = Math.max(1, Math.round(base*k*(.9 + Math.random()*.2)*(m.patch ? patchMult() : 1))); m.hp -= v; m.flash = .35; m.shake = 10; const q = P(m.lane, m.z); float(q.x, q.y-70*q.s*m.size, "-" + v + "!!", "#fff7ae"); };
+      const liveM = mons.filter(m => m.hp > 0 && m.z > .3);
+      for (const m of liveM) { dmg(m, mult); if (cl === "tank") { m.stun = (m.boss || m.epic) ? 2.5 : 4.5; const q = P(m.lane, m.z); float(q.x, q.y-92*q.s*m.size, "STUNNED", "#7dd3fc"); } }
+      if (cl === "archer") { const f = front(); if (f && f.hp > 0) dmg(f, 6); }
+      if (cl === "healer") for (const a of party) { if (a.ghost) continue; a.hp = a.max; const q = P(a.lane, a.z); float(q.x, q.y-78*q.s, "FULL", "#6ee7b7"); fx.push({ type:"aura", x:q.x, y:q.y, s:q.s, life:1.1, max:1.1, col:"110,231,183" }); } } }
+  if (ult.t > 2.3) ult = null;
+}
+function drawUlt() {
+  if (!ult) return; const k = ult.t, a = Math.min(1, k/.35)*Math.min(1, (2.3-k)/.5), col = ULT_COL[ult.cls] || "120,200,255", S = SPIRITS[ult.key] || SPIRITS.dragon;
+  ctx.save();
+  ctx.fillStyle = "rgba(3,8,22," + (.66*a) + ")"; ctx.fillRect(0, 0, W, H);
+  const cx = W/2, cy = H*.66, sc = Math.min(W/70, H/150)*(.86 + .14*Math.min(1, k/.5));
+  const g = ctx.createRadialGradient(cx, cy - 60*sc, 4, cx, cy - 60*sc, 150*sc); g.addColorStop(0, "rgba(" + col + "," + (.55*a) + ")"); g.addColorStop(1, "rgba(" + col + ",0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = a*(.78 + Math.sin(k*40)*.07);
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(0, -27);
+  const fake = { ph:0, cls:ult.cls, sp:ult.key, lift:0, hp:1, max:1, ghost:false }; try { animalSprite(fake, S, { sw:Math.sin(k*9)*3, wind:Math.sin(k*3)*2, swing:k > .9 ? 1 : 0 }); } catch (e) {}
+  ctx.restore();
+  ctx.globalAlpha = a*.22; ctx.fillStyle = "rgba(" + col + ",1)"; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1.4);
+  ctx.globalAlpha = a; ctx.strokeStyle = "rgba(" + col + ",.8)"; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const r = ((k*1.2 + i/3) % 1); ctx.globalAlpha = a*(1 - r)*.7; ctx.beginPath(); ctx.ellipse(cx, cy + 6*sc, 20*sc + r*60*sc, 6*sc + r*16*sc, 0, 0, Math.PI*2); ctx.stroke(); }
+  if (k > .9) { const f = Math.max(0, 1 - (k - .9)/.5); ctx.globalAlpha = f*.9; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); const bm = Math.min(1, (k - .9)/.15); ctx.globalAlpha = Math.max(0, 1 - (k - .9)/1.0); const bg = ctx.createLinearGradient(0, cy, 0, 0); bg.addColorStop(0, "rgba(" + col + ",.9)"); bg.addColorStop(1, "rgba(255,255,255,.95)"); ctx.fillStyle = bg; ctx.fillRect(cx - 34*bm, 0, 68*bm, cy - 40*sc); }
+  ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.85)";
+  const ty = Math.round(H*.2); ctx.font = "bold 12px system-ui"; ctx.fillStyle = "#bae6fd"; ctx.strokeText("ULTIMATE", cx, ty); ctx.fillText("ULTIMATE", cx, ty);
+  ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff7ae"; ctx.strokeText(ult.name, cx, ty + 28); ctx.fillText(ult.name, cx, ty + 28);
+  if (ult.who && ult.who !== "AI") { ctx.font = "bold 14px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeText(ult.who, cx, ty + 48); ctx.fillText(ult.who, cx, ty + 48); }
+  ctx.restore();
+}
 function act(h) {
   const c = CL[h.cls], mul = h.comp ? .6 : 1, hp = P(h.lane, h.z), pw = POWER[h.cls];
+  if (!h.ghost && h.hp > 0 && front()) { h.atkN = (h.atkN || 0) + 1; if (h.atkN >= ultThr(h) && !ult) { h.atkN = 0; if (startUlt(h)) return; } }
   if (pw && h.powCd <= 0 && canPay(h, pw.res, pw.cost)) {
     if (pw.kind === "mass") {
       if (liveParty().filter(a => a.hp < a.max*.8).length >= 2) {
@@ -853,6 +895,7 @@ function followerStep(dt) {
 function step(dt) {
   $("stage").textContent = "Stage " + stage + (stage % 5 === 0 ? " · Boss" : "");
   $("kills").textContent = fmt(kills) + " defeated";
+  ultStep(dt);
   if (!lead) { followerStep(dt); return; }
   t += dt;
   const engaged = mons.some(m => m.z >= ENG - .01);
@@ -863,6 +906,7 @@ function step(dt) {
     h.cd -= dt; if (h.cd <= 0) { h.cd = CL[h.cls].rate*(0.9+Math.random()*.2); act(h); } }
   for (const m of mons) {
     m.flash -= dt; m.shake *= .8;
+    if (m.stun > 0) { m.stun -= dt; continue; }
     if (m.z < ENG) { m.z = Math.min(ENG, m.z + dt*.2); continue; }
     m.cd -= dt;
     if (m.cd <= 0) {
@@ -876,7 +920,7 @@ function step(dt) {
   }
   const dead = mons.filter(m => m.hp <= 0); for (const m of dead) { if (!m.epic) { const kd = ["stone","wood","fish","mana"][Math.floor(Math.random()*4)], nn = m.boss ? 5 : 1 + (stage >= 10 && Math.random() < .5 ? 1 : 0); addLoot(kd, nn); pushEv(["l", kd, nn]); } const q = P(m.lane, m.z); fx.push({ type:"puff", x:q.x, y:q.y-20*q.s*m.size, s:q.s*m.size, life:.4 }); }
   const wasBoss = dead.some(m => m.boss), wasEpic = dead.some(m => m.epic), wasPatch = dead.some(m => m.patch);
-  if (wasPatch) { patchDown = true; saveNotes(); banner = { txt:"PATCH IS DEFEATED! The last note is yours.", life:4 }; pushEv(["p"]); }
+  if (wasPatch) { patchDown = true; saveNotes(); banner = { txt:"PATCH IS DEFEATED! The last note is yours.", life:4 }; pushEv(["pd"]); }
   else if (wasBoss && (wasEpic || Math.random() < .3)) { foundNote(); pushEv(["n"]); } const before = mons.length; mons = mons.filter(m => m.hp > 0);
   if (before && !mons.length) {
     kills += before; stage++; checkNotes(); try { localStorage.setItem(LS_STAGE, String(stage)); } catch (e) {}
@@ -895,7 +939,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v17 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v19 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -906,7 +950,7 @@ function draw() {
   for (const h of party) items.push({ z:h.z, f:() => drawHero(h, P(h.lane, h.z)) });
   labelQ = []; items.sort((a,b) => a.z - b.z); for (const it of items) it.f();
   ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,6,4,.75)"; ctx.fillStyle = "#f3e9d7";
-  for (const l of labelQ) { ctx.font = "bold " + Math.max(9, 10*l.p.s) + "px system-ui"; const y = l.p.y + 12*l.p.s + 4; ctx.strokeText(l.tag, l.p.x, y); ctx.fillText(l.tag, l.p.x, y); 
+  for (const l of labelQ) { ctx.font = "bold " + Math.max(9, 10*l.p.s) + "px system-ui"; const y = l.p.y + 12*l.p.s + 4; ctx.strokeText(l.tag, l.p.x, y); ctx.fillText(l.tag, l.p.x, y); if (l.ch >= 0) { const bw = 26*l.p.s, by = y + 4*l.p.s; ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(l.p.x - bw/2, by, bw, 3); ctx.fillStyle = l.ch >= 1 ? "#fde047" : "#7dd3fc"; ctx.fillRect(l.p.x - bw/2, by, bw*l.ch, 3); ctx.fillStyle = "#f3e9d7"; } 
     if (l.zz) { const t0 = performance.now()/1000; for (let k = 0; k < 3; k++) { const f = ((t0*.5) + k/3) % 1, zs = Math.max(9, (9 + k*3)*l.p.s*1.2); ctx.save(); ctx.globalAlpha = Math.sin(f*Math.PI); ctx.font = "bold " + zs + "px system-ui"; ctx.fillStyle = "#c7d2fe"; ctx.strokeStyle = "rgba(10,6,4,.8)"; const zx = l.p.x + 16*l.p.s + f*14*l.p.s, zy = l.p.y - 52*l.p.s - f*26*l.p.s; ctx.strokeText("z", zx, zy); ctx.fillText("z", zx, zy); ctx.restore(); } } }
   drawMotes();
   for (const e of fx) {
@@ -944,6 +988,7 @@ function draw() {
   drawWeather();
   drawVignette();
   ctx.restore();
+  drawUlt();
   if (banner) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(0,168,W,38); ctx.fillStyle = "#fde68a"; ctx.font = "bold 19px system-ui"; ctx.textAlign = "center"; ctx.fillText(banner.txt, W/2, 194); }
 }
 let last = 0;

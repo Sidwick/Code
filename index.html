@@ -63,7 +63,7 @@
   .stash span { font-weight:700; font-size:12px; }
   .toast { position:absolute; left:8px; right:8px; top:calc(env(safe-area-inset-top) + 98px); margin:0; z-index:4; font-size:12px; background:rgba(37,27,19,.88); }
   .tab { position:absolute; z-index:5; background:rgba(27,20,15,.62); color:var(--text); border:1px solid rgba(122,90,54,.8); backdrop-filter:blur(4px); font:700 11px/1 Georgia,serif; letter-spacing:1.4px; text-transform:uppercase; flex:none; padding:0; transition:opacity .2s; }
-  .tab.s { right:0; top:calc(50% - 168px + var(--i)*84px); width:28px; height:78px; writing-mode:vertical-rl; border-radius:12px 0 0 12px; border-right:none; }
+  .tab.s { right:0; top:calc(96px + var(--i)*80px); width:28px; height:76px; writing-mode:vertical-rl; border-radius:12px 0 0 12px; border-right:none; }
   .tab.l, .tab.r { top:50%; transform:translateY(-50%); width:28px; height:96px; writing-mode:vertical-rl; }
   .tab.l { left:0; border-radius:0 12px 12px 0; border-left:none; } .tab.l span { transform:rotate(180deg); }
   .tab.r { right:0; border-radius:12px 0 0 12px; border-right:none; }
@@ -1130,7 +1130,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v36 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v37 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

@@ -1006,7 +1006,7 @@ function step(dt) {
       fx.push({ type:"hit", x:q.x, y:q.y-30*q.s, life:.2 });
     }
   }
-  const dead = mons.filter(m => m.hp <= 0); killsTot += dead.length; for (const m of dead) { if (!m.epic) { const kd = ["stone","wood","fish","mana"][Math.floor(Math.random()*4)], nn = m.boss ? 5 : 1 + (stage >= 10 && Math.random() < .5 ? 1 : 0); addLoot(kd, nn); pushEv(["l", kd, nn]); } const q = P(m.lane, m.z); fx.push({ type:"puff", x:q.x, y:q.y-20*q.s*m.size, s:q.s*m.size, life:.4 }); }
+  const dead = mons.filter(m => m.hp <= 0); killsTot += dead.length; for (const m of dead) { if (!m.epic) { const kd = ["stone","wood","fish","mana"][Math.floor(Math.random()*4)], nn = m.boss ? 5 : 1 + (stage >= 10 && Math.random() < .5 ? 1 : 0); addLoot(kd, nn); pushEv(["l", kd, nn]); const xx = m.boss ? 10 : 2; addLoot("xp", xx); pushEv(["l", "xp", xx]); } const q = P(m.lane, m.z); fx.push({ type:"puff", x:q.x, y:q.y-20*q.s*m.size, s:q.s*m.size, life:.4 }); }
   const wasBoss = dead.some(m => m.boss), wasEpic = dead.some(m => m.epic), wasPatch = dead.some(m => m.patch);
   if (wasPatch) { patchDown = true; saveNotes(); banner = { txt:"PATCH IS DEFEATED! The last note is yours.", life:4 }; pushEv(["pd"]); }
   else if (wasBoss) { const ni = rollNote(wasEpic); if (ni >= 0) { foundNote(ni); pushEv(["n", ni]); } } const before = mons.length; mons = mons.filter(m => m.hp > 0);
@@ -1027,7 +1027,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v26 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v27 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();

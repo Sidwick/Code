@@ -1234,7 +1234,7 @@ function drawBossHud() {
   ctx.restore();
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v39 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v40 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -1482,7 +1482,7 @@ async function start() {
   if (!creds) { try { const m = document.cookie.match(/(?:^|; )idle_hero=([^;]+)/); if (m) creds = JSON.parse(decodeURIComponent(m[1])); } catch (e) {} }
   if (!creds) { const v = await idbGet("creds"); if (v && v.id) creds = v; }
   if (!creds) { try { const m = location.hash.match(/hero=([^&]+)/); if (m) creds = JSON.parse(decodeURIComponent(m[1])); } catch (e) {} }
-  try { if (creds) { const last = localStorage.getItem("pn_last_id"); if (last && last !== creds.id) localStorage.setItem("pn_buddies", "[]"); localStorage.setItem("pn_last_id", creds.id); if ((creds.id === "ccc3f626-7f1e-4670-a72d-a78cee2fc0b2" || creds.id === "38e8e63a-8050-421c-bf87-d1db6388d513") && !localStorage.getItem("pn_seed1")) { localStorage.setItem("pn_seed1", "1"); const b = buddyIds().filter(x => x !== "dacc9b38-a2a0-4607-bbfc-17f0dbabf163"); b.unshift("dacc9b38-a2a0-4607-bbfc-17f0dbabf163"); localStorage.setItem("pn_buddies", JSON.stringify(b.slice(0, 5))); } } } catch (e) {}
+  try { if (creds) { const last = localStorage.getItem("pn_last_id"); if (last && last !== creds.id) localStorage.setItem("pn_buddies", "[]"); localStorage.setItem("pn_last_id", creds.id); if ((creds.id === "ccc3f626-7f1e-4670-a72d-a78cee2fc0b2" || creds.id === "38e8e63a-8050-421c-bf87-d1db6388d513") && !localStorage.getItem("pn_seed1")) { localStorage.setItem("pn_seed1", "1"); const b = buddyIds().filter(x => x !== "fb3a0da6-a103-4b4b-a1cd-c21f025a1e3f"); b.unshift("fb3a0da6-a103-4b4b-a1cd-c21f025a1e3f"); localStorage.setItem("pn_buddies", JSON.stringify(b.slice(0, 5))); } } } catch (e) {}
   try {
     if (!creds) { const secret = randomSecret(); const g = await rpc("idle_create_guest", { p_secret:secret, p_class:"auto" }); try { $("toast").style.display = "block"; $("toast").textContent = "New hero. Already have one? Open the Hero tab on your other phone, tap Get code, then enter it here."; } catch (x) {} creds = { id:g.id, secret }; }
     if (creds) { const j = JSON.stringify(creds);

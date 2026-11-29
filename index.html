@@ -895,7 +895,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v11 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v12 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -995,7 +995,7 @@ function welcomeChoice() { return new Promise(res => {
 }); }
 async function start() {
   creds = null;
-  try { const m = location.hash.match(/hero=([^&]+)/); if (m) { const t = decodeURIComponent(m[1]); const c = t.indexOf("PN-") === 0 ? parseHeroCode(t) : JSON.parse(t); if (c && c.id && c.secret) { await rpc("idle_get_player", { p_id:c.id, p_secret:c.secret }); creds = c; const j = JSON.stringify(c); try { localStorage.setItem(LS, j); } catch (e) {} try { document.cookie = "idle_hero=" + encodeURIComponent(j) + "; max-age=31536000; path=/; SameSite=Lax"; } catch (e) {} await idbSet("creds", c); } } } catch (e) {}
+  try { const m = location.hash.match(/hero=([^&]+)/); if (m) { const t = decodeURIComponent(m[1]); const c = t.indexOf("PN-") === 0 ? parseHeroCode(t) : JSON.parse(t); if (c && c.id && c.secret) { await rpc("idle_get_player", { p_id:c.id, p_secret:c.secret }); creds = c; const j = JSON.stringify(c); try { localStorage.setItem(LS, j); } catch (e) {} try { document.cookie = "idle_hero=" + encodeURIComponent(j) + "; max-age=31536000; path=/; SameSite=Lax"; } catch (e) {} await idbSet("creds", c); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} } } } catch (e) {}
   if (!creds) { try { creds = JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) {} }
   if (!creds) { try { const m = document.cookie.match(/(?:^|; )idle_hero=([^;]+)/); if (m) creds = JSON.parse(decodeURIComponent(m[1])); } catch (e) {} }
   if (!creds) { const v = await idbGet("creds"); if (v && v.id) creds = v; }
@@ -1005,7 +1005,7 @@ async function start() {
     if (creds) { const j = JSON.stringify(creds);
       try { localStorage.setItem(LS, j); } catch (e) {}
       try { document.cookie = "idle_hero=" + encodeURIComponent(j) + "; max-age=31536000; path=/; SameSite=Lax"; } catch (e) {}
-      try { history.replaceState(null, "", "#hero=" + encodeURIComponent(j)); } catch (e) {}
+      try { if (location.hash) history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
       idbSet("creds", creds); const hc = $("hcode"); if (hc) hc.value = heroCode(creds); }
     render(await rpc("idle_get_player", { p_id:creds.id, p_secret:creds.secret }));
     buildParty(true); pollMates();

@@ -173,7 +173,7 @@ try { stage = Math.max(1, parseInt(localStorage.getItem(LS_STAGE) || "1", 10) ||
 
 const yAt = z => HZ + (H-HZ)*Math.pow(Math.max(0,z), 1.7);
 const halfAt = z => 14 + 150*Math.pow(Math.max(0,z), 1.7);
-const scAt = z => .14 + 1.45*Math.pow(Math.max(0,z), 1.7);
+const scAt = z => (.14 + 1.45*Math.pow(Math.max(0,z), 1.7))*1.28;
 const P = (lane, z) => ({ x: W/2 + lane*halfAt(z), y: yAt(z), s: scAt(z) });
 
 function circle(x,y,r){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }

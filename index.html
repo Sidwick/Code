@@ -18,6 +18,8 @@
   .plate small { display:none; }
   .plate { white-space:nowrap; } .plate b { max-width:120px; overflow:hidden; text-overflow:ellipsis; }
   .dock { background:linear-gradient(var(--wood),var(--wood2)); border:2px solid var(--edge); border-top:3px solid #7a5a36; border-radius:0 0 16px 16px; padding:10px 10px 12px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  .stash > div { position:relative; overflow:hidden; }
+  #fishBox::after { content:""; position:absolute; left:0; right:0; top:0; height:calc(var(--cd,0)*100%); background:rgba(2,12,24,.62); pointer-events:none; }
   .res { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin-bottom:10px; }
   .res div { background:rgba(0,0,0,.28); border:1px solid #3d2d1c; border-radius:9px; padding:5px 2px 4px; text-align:center; }
   .res small { display:block; font-size:9px; letter-spacing:.4px; text-transform:uppercase; color:var(--dim); }
@@ -135,7 +137,7 @@
       <div><small><i style="background:#fbbf24"></i>Gold</small><span id="gold">0</span></div>
       <div><small><i style="background:#b45309"></i>Wood</small><span id="wood">0</span></div>
       <div><small><i style="background:#94a3b8"></i>Stone</small><span id="stone">0</span></div>
-      <div><small><i style="background:#38bdf8"></i>Fish</small><span id="fish">0</span></div>
+      <div id="fishBox"><small><i style="background:#38bdf8"></i>Fish</small><span id="fish">0</span></div>
       <div><small><i style="background:#c084fc"></i>Mana</small><span id="mana">0</span></div>
     </div>
     <div class="toast" id="toast"></div>
@@ -448,6 +450,7 @@ function patchDraw(sw) {
 }
 function drawMon(m, p) {
   const s = m.size;
+  const ga0 = ctx.globalAlpha; if (isBossM(m)) { if (m.inv > 0) ctx.globalAlpha = .13 + .07*Math.sin(t*9); else if (m.ab === "sp" && ultIdx() === 0) ctx.globalAlpha = Math.max(.15, 1 - (m.abEl || 0)/(m.abDur || 1)); }
   const isB = isBossM(m), w = m.ab ? Math.min(1, (m.abEl || 0)/(m.abDur || 1)) : 0, hT = m.hitT > 0 ? m.hitT/.35 : 0;
   if (m.epic || m.enr) { ctx.save(); ctx.globalCompositeOperation = "lighter"; const eg = ctx.createRadialGradient(p.x, p.y - 30*p.s*s, 4, p.x, p.y - 30*p.s*s, 70*p.s*s); eg.addColorStop(0, "rgba(255,70,50," + (.28 + .08*Math.sin(t*5)) + ")"); eg.addColorStop(1, "rgba(255,70,50,0)"); ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(p.x, p.y - 30*p.s*s, 70*p.s*s, 0, Math.PI*2); ctx.fill(); ctx.restore(); }
   ctx.save(); ctx.translate(p.x + m.shake*(Math.random()-.5), p.y - 26*p.s*s); ctx.scale(p.s, p.s);
@@ -513,6 +516,7 @@ function drawMon(m, p) {
   ctx.restore();
   if (m.flash > 0) { ctx.save(); ctx.globalAlpha = Math.min(.7,m.flash*3); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p.x, p.y-26*p.s*m.size, 21*p.s*m.size, 0, Math.PI*2); ctx.fill(); ctx.restore(); }
   if (!isB) bar(p.x-17*p.s*m.size, p.y-62*p.s*m.size, 34*p.s*m.size, m.hp/m.max, m.boss ? "#f97316" : "#f87171");
+  ctx.globalAlpha = ga0;
   if (false) { ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,6,4,.8)"; ctx.fillStyle = "#fca5a5"; const ty = p.y-62*p.s*m.size - 6; const lb = m.patch ? m.name : "EPIC · " + m.name; ctx.strokeText(lb, p.x, ty); ctx.fillText(lb, p.x, ty); }
 }
 /* ---------- biomes: the terrain changes every 5 stages ---------- */
@@ -763,7 +767,7 @@ async function pollMates() {
 function snapshot() {
   const hp = {}, mp = {}; for (const q of party) if (!q.ghost) { hp[q.id] = Math.round(q.hp); mp[q.id] = Math.round(q.mp || 0); }
   return { stage, kills, spawnIn:+Math.max(0,spawnIn).toFixed(2), banner: banner ? banner.txt : null, hp, mp, ev: evOut.slice(-14),
-    mons: mons.map(m => ({ type:m.type, boss:!!m.boss, epic:!!m.epic, patch:!!m.patch, name:m.name, size:m.size, lane:m.lane, z:+m.z.toFixed(3), max:m.max, hp:Math.round(m.hp), ab:m.ab || "", ae:+(m.abEl || 0).toFixed(2), ad:m.abDur || 0, at:m.abTg || null, k2:m.k2 || "", en:!!m.enr })) };
+    mons: mons.map(m => ({ type:m.type, boss:!!m.boss, epic:!!m.epic, patch:!!m.patch, name:m.name, size:m.size, lane:m.lane, z:+m.z.toFixed(3), max:m.max, hp:Math.round(m.hp), ab:m.ab || "", ae:+(m.abEl || 0).toFixed(2), ad:m.abDur || 0, at:m.abTg || null, k2:m.k2 || "", en:!!m.enr, iv:+(m.inv || 0).toFixed(1) })), ch:+Math.max(0, chillT).toFixed(1), sx:(() => { const o = {}; for (const q of party) if (!q.ghost && (q.trap > 0 || q.psn > 0)) o[q.id] = [+(q.trap || 0).toFixed(1), +(q.psn || 0).toFixed(1)]; return o; })() };
 }
 function loadSnap(s) { // a phone that becomes the leader continues from the last shared state
   stage = s.stage; kills = s.kills; spawnIn = s.spawnIn || 0;
@@ -788,14 +792,14 @@ function applySnap(s) { // followers show what the leader's phone is simulating
       }
       if (o.ab && !sm.ab) bossImpact(o, o.ab, o.abTg);
       if (sm.ab !== o.ab || Math.abs((o.abEl || 0) - (sm.ae || 0)) > .35) o.abEl = sm.ae || 0;
-      o.ab = sm.ab || ""; o.abDur = sm.ad; o.abTg = sm.at; o.k2 = sm.k2; o.enr = !!sm.en;
+      o.ab = sm.ab || ""; o.abDur = sm.ad; o.abTg = sm.at; o.k2 = sm.k2; o.enr = !!sm.en; o.inv = sm.iv || 0;
       o.hp = sm.hp; o.max = sm.max; if (sm.z > o.z || Math.abs(sm.z - o.z) > .08) o.z = sm.z; return o;
     }
-    return { type:sm.type, boss:sm.boss, epic:sm.epic, patch:sm.patch, name:sm.name, size:sm.size, lane:sm.lane, z:sm.z, max:sm.max, hp:sm.hp, atk:0, rate:9, cd:9, shake:0, flash:0, ab:sm.ab || "", abEl:sm.ae || 0, abDur:sm.ad, abTg:sm.at, k2:sm.k2, enr:!!sm.en };
+    return { type:sm.type, boss:sm.boss, epic:sm.epic, patch:sm.patch, name:sm.name, size:sm.size, lane:sm.lane, z:sm.z, max:sm.max, hp:sm.hp, atk:0, rate:9, cd:9, shake:0, flash:0, ab:sm.ab || "", abEl:sm.ae || 0, abDur:sm.ad, abTg:sm.at, k2:sm.k2, enr:!!sm.en, inv:sm.iv || 0 };
   });
   for (const o of mons) { if (!o.matched && o.hp > 0) { const q = P(o.lane, o.z); fx.push({ type:"puff", x:q.x, y:q.y-20*q.s*o.size, s:q.s*o.size, life:.4 }); } delete o.matched; }
   for (const o of next) delete o.matched;
-  mons = next;
+  mons = next; chillT = s.ch || 0; for (const q of party) if (!q.ghost) { const x = s.sx && s.sx[q.id]; q.trap = x ? x[0] : 0; q.psn = x ? x[1] : 0; }
   for (const q of party) if (!q.ghost && s.mp && s.mp[q.id] != null) q.mp = s.mp[q.id];
   for (const q of party) if (!q.ghost && s.hp && s.hp[q.id] != null) {
     const d = s.hp[q.id] - q.hp, pp = P(q.lane, q.z);
@@ -826,52 +830,72 @@ async function netTick() {
   } catch (e) {} finally { netBusy = false; }
 }
 
-/* ---------- boss fights: telegraphed slams, roars, summons and a zone ultimate ---------- */
-const BOSS_DUR = { slam:1.7, ult:3.0, roar:1.3 };
-const ULT_NAME = ["BOULDER RAIN","DUSK HOWL","METEOR STORM","BLIZZARD","INFERNO"], BULT_COL = ["200,170,110","170,130,255","255,90,40","140,200,255","255,120,30"];
+/* ---------- boss fights: themed specials per zone, two phases, zone ultimates ---------- */
+const BOSS_DUR = { slam:1.7, sp:1.7, ult:3.0, roar:1.4 };
+const ULT_NAME = ["SUNSET BARRAGE","THORN STORM","SANDSTORM","BLIZZARD","METEOR STORM"], BULT_COL = ["255,170,90","110,200,120","230,180,90","140,200,255","255,90,40"];
+const SP_NAME = ["VANISHING ACT","ROOT TRAP","SCORPION STING","DEEP CHILL","FIREBALLS!"], SP_CALL = ["POOF!","TRAPPED!","STUNG!","BRRR!","FIRE!"];
+let chillT = 0;
 const isBossM = m => m && m.type === "boss";
 const ultIdx = () => zoneOf(stage) % 5;
-function bossStart(m, kind, tg) {
-  m.ab = kind; m.abEl = 0; m.abDur = BOSS_DUR[kind]; m.abTg = tg ? tg.id : null; camShake = Math.max(camShake, kind === "roar" ? 4 : 2);
-  const q = P(m.lane, m.z); if (kind === "ult") banner = { txt:(m.patch ? "PATCH CASTS " : "") + ULT_NAME[ultIdx()] + "!", life:2.4 };
-  if (kind === "roar") float(q.x, q.y-100*q.s*m.size, m.k2 === "enrage" ? "ROAR!" : "REINFORCEMENTS!", "#fecaca");
+function bossStart(m, kind, tgs) {
+  m.ab = kind; m.abEl = 0; m.abDur = BOSS_DUR[kind] + (kind === "sp" && ultIdx() === 4 ? .3 : 0); m.abTg = tgs ? tgs.map(h => h.id).join(",") : null; camShake = Math.max(camShake, kind === "roar" ? 4 : 2);
+  const q = P(m.lane, m.z);
+  if (kind === "ult") banner = { txt:(m.patch ? "PATCH CASTS " : "") + ULT_NAME[ultIdx()] + "!", life:2.4 };
+  else if (kind === "roar") float(q.x, q.y-100*q.s*m.size, m.k2 === "phase2" ? "PHASE 2!" : "REINFORCEMENTS!", "#fecaca");
 }
 function bossImpact(m, k, tgId) {
-  m.hitT = .35; m.shake = 9;
+  m.hitT = .35; m.shake = 9; const z = ultIdx(), col = BULT_COL[z];
   if (k === "slam") { const h = party.find(p => p.id === tgId), q = h ? P(h.lane, h.z) : P(m.lane, m.z); fx.push({ type:"ring", x:q.x, y:q.y+4*q.s, s:q.s, col:"255,90,60", life:.65, max:.65, big:70 }); fx.push({ type:"puff", x:q.x, y:q.y-6*q.s, s:q.s*1.4, life:.4 }); camShake = Math.max(camShake, 8); }
-  else if (k === "ult") { const c = BULT_COL[ultIdx()]; fx.push({ type:"glow", x:W/2, y:H*.55, col:c, a:.4, life:.8, max:.8 }); fx.push({ type:"ring", x:W/2, y:H*.72, s:1.6, col:c, life:.9, max:.9, big:150 }); camShake = Math.max(camShake, 13); }
+  else if (k === "sp") {
+    const ids = (tgId || "").split(",").filter(Boolean);
+    for (const id of ids) { const h = party.find(p => p.id === id); if (!h) continue; const q = P(h.lane, h.z); fx.push({ type:"ring", x:q.x, y:q.y+4*q.s, s:q.s, col, life:.6, max:.6, big:60 }); fx.push({ type:"glow", x:q.x, y:q.y-30*q.s, col, a:.22, life:.4, max:.4 }); if (z === 4) fx.push({ type:"puff", x:q.x, y:q.y-10*q.s, s:q.s*1.3, life:.4 }); }
+    if (!ids.length) fx.push({ type:"ring", x:W/2, y:H*.68, s:1.4, col, life:.8, max:.8, big:120 });
+    camShake = Math.max(camShake, z === 4 ? 6 : 3);
+  }
+  else if (k === "ult") { fx.push({ type:"glow", x:W/2, y:H*.55, col, a:.4, life:.8, max:.8 }); fx.push({ type:"ring", x:W/2, y:H*.72, s:1.6, col, life:.9, max:.9, big:150 }); camShake = Math.max(camShake, 13); }
   else if (k === "roar") { const q = P(m.lane, m.z); fx.push({ type:"ring", x:q.x, y:q.y+10*q.s, s:q.s*m.size, col:"255,200,150", life:.7, max:.7, big:110 }); camShake = Math.max(camShake, 6); }
 }
 function bossInterrupt(m) {
   m.ab = ""; m.abCd = 3.5; const q = P(m.lane, m.z); float(q.x, q.y-104*q.s*m.size, "INTERRUPTED!", "#7dd3fc"); fx.push({ type:"ring", x:q.x, y:q.y-30*q.s, s:q.s*m.size, col:"125,211,252", life:.5, max:.5, big:60 }); camShake = Math.max(camShake, 3);
 }
-function bossResolve(m, alive) {
-  const k = m.ab, tgId = m.abTg; m.ab = ""; m.abCd = m.patch ? 4 : 5.5 + Math.random()*2.5;
-  bossImpact(m, k, tgId);
-  if (k === "slam") {
-    const tg = alive.find(p => p.id === tgId) || alive[0];
-    for (const p of alive) { const v = Math.max(1, Math.round(m.atk*(p === tg ? 1.9 : .4)*(p.armM || 1))); p.hp -= v; const q = P(p.lane, p.z); float(q.x, q.y-78*q.s, "-" + v, p === tg ? "#fecaca" : "#fca5a5"); fx.push({ type:"hit", x:q.x, y:q.y-30*q.s, life:.2 }); }
-  } else if (k === "ult") {
-    for (const p of alive) { const v = Math.max(1, Math.round(m.atk*1.15*(p.armM || 1))); p.hp -= v; const q = P(p.lane, p.z); float(q.x, q.y-78*q.s, "-" + v, "#fda4af"); fx.push({ type:"hit", x:q.x, y:q.y-30*q.s, life:.2 }); }
-  } else if (m.k2 === "enrage") {
-    m.enr = true; m.atk *= 1.2; m.rate *= .8; banner = { txt:(m.name || "The boss") + " ENRAGES!", life:2.2 };
-  } else {
-    const ty = ["bat","goblin"], ah = Math.round((28 + stage*9)*.6);
-    for (let i = 0; i < 2; i++) mons.push({ type:ty[i], size:1, lane:i ? .6 : -.6, z:.08, max:ah, hp:ah, atk:3 + stage*.8, rate:1.5, cd:1 + i*.4, shake:0, flash:0 });
-    banner = { txt:"Minions join the fight!", life:1.8 };
-  }
+function spawnAdds(m) {
+  const ty = ["bat","goblin"], ah = Math.round((28 + stage*9)*.6);
+  for (let i = 0; i < 2; i++) mons.push({ type:ty[i], size:1, lane:i ? .6 : -.6, z:.08, max:ah, hp:ah, atk:3 + stage*.8, rate:1.5, cd:1 + i*.4, shake:0, flash:0 });
 }
+function hurt(p, v, col) { p.hp -= v; const q = P(p.lane, p.z); float(q.x, q.y-78*q.s, "-" + v, col || "#fca5a5"); fx.push({ type:"hit", x:q.x, y:q.y-30*q.s, life:.2 }); }
+function bossResolve(m, alive) {
+  const k = m.ab, tgId = m.abTg, z = ultIdx(), p2 = !!m.ph2; m.ab = ""; m.abCd = (m.patch ? 4 : 5.5 + Math.random()*2.5)*(p2 ? .8 : 1);
+  bossImpact(m, k, tgId);
+  const tgs = (tgId || "").split(",").map(id => alive.find(p => p.id === id)).filter(Boolean);
+  if (k === "slam") {
+    const tg = tgs[0] || alive[0];
+    for (const p of alive) hurt(p, Math.max(1, Math.round(m.atk*(p === tg ? 1.9 : .4)*(p.armM || 1))), p === tg ? "#fecaca" : "#fca5a5");
+  } else if (k === "sp") {
+    const q = P(m.lane, m.z);
+    if (z === 0) { m.inv = p2 ? 6.5 : 5; m.invLast = m.hp; float(q.x, q.y-100*q.s*m.size, SP_CALL[0] + " hits mostly miss", "#fde68a"); }
+    else if (z === 1) for (const p of tgs) { p.trap = p2 ? 5.5 : 4.5; hurt(p, Math.max(1, Math.round(m.atk*.5*(p.armM || 1))), "#bbf7d0"); }
+    else if (z === 2) for (const p of tgs) { p.psn = p2 ? 9 : 7; p.psnD = Math.max(1, m.atk*.3*(p.armM || 1)); const qq = P(p.lane, p.z); float(qq.x, qq.y-92*qq.s, SP_CALL[2], "#a3e635"); }
+    else if (z === 3) { chillT = p2 ? 9 : 7; float(W/2, H*.5, "CHILLED! attacks slowed", "#bae6fd"); }
+    else for (const p of tgs) hurt(p, Math.max(1, Math.round(m.atk*1.3*(p.armM || 1))), "#fdba74");
+  } else if (k === "ult") {
+    for (const p of alive) hurt(p, Math.max(1, Math.round(m.atk*1.15*(p.armM || 1))), "#fda4af");
+  } else if (m.k2 === "phase2") {
+    m.enr = true; m.ph2 = true; m.atk *= 1.2; m.rate *= .8; banner = { txt:(m.name || "The boss") + " enters PHASE 2!", life:2.4 }; spawnAdds(m);
+  } else { spawnAdds(m); banner = { txt:"Minions join the fight!", life:1.8 }; }
+}
+function pickTargets(alive, n) { const a = alive.slice(), out = []; while (out.length < n && a.length) out.push(a.splice(Math.floor(Math.random()*a.length), 1)[0]); return out; }
 function bossAI(m, dt, alive) { // returns true while the boss is busy casting
-  if (m.abCd == null) { m.abCd = 4 + Math.random()*2; m.ultCd = m.patch ? 9 : 14; }
+  if (m.abCd == null) { m.abCd = 4 + Math.random()*2; m.ultCd = m.patch ? 9 : 14; m.cn = 0; }
   if (m.ab) { m.abEl += dt; if (m.abEl >= m.abDur) bossResolve(m, alive); return true; }
   m.abCd -= dt; m.ultCd -= dt;
   const big = m.epic || m.patch, f = m.hp / m.max;
-  if (!m.enr && f < (big ? .5 : .3)) { m.k2 = "enrage"; bossStart(m, "roar"); return true; }
-  if (!m.s1 && f < (big ? .75 : .5)) { m.s1 = 1; m.k2 = "summon"; bossStart(m, "roar"); return true; }
-  if (big && !m.s2 && f < .4) { m.s2 = 1; m.k2 = "summon"; bossStart(m, "roar"); return true; }
+  if (!m.ph2 && f < .5) { m.k2 = "phase2"; bossStart(m, "roar"); return true; }
+  if (big && !m.s1 && f < .75) { m.s1 = 1; m.k2 = "summon"; bossStart(m, "roar"); return true; }
   if (m.abCd <= 0 && alive.length) {
-    if (big && m.ultCd <= 0) { m.ultCd = m.patch ? 16 : 22; bossStart(m, "ult"); }
-    else bossStart(m, "slam", alive[Math.floor(Math.random()*alive.length)]);
+    m.cn++;
+    if (big && (m.ph2 || m.patch) && m.ultCd <= 0) { m.ultCd = m.patch ? 16 : 22; bossStart(m, "ult"); }
+    else if (m.cn % 2 === 0) { const z = ultIdx(); bossStart(m, "sp", (z === 0 || z === 3) ? null : pickTargets(alive, z === 4 ? Math.min(alive.length, m.ph2 ? 4 : 3) : (m.ph2 ? 2 : 1))); }
+    else bossStart(m, "slam", pickTargets(alive, 1));
     return true;
   }
   return false;
@@ -970,16 +994,18 @@ function pushEv(arr) { evOut.push(arr.concat(myId().slice(0,6) + "-" + Date.now(
 function spend(h, res, n) { if (!h.res) return; h.res[res] = Math.max(0, (h.res[res]||0) - n); pushEv(["s", h.id, res, n]); if (h.id === myId()) pend[res] += n; }
 const canPay = (h, res, n) => !h.comp && h.res && (h.res[res]||0) >= n;
 function mealFx(h, kind, v) {
+  if (kind === "meal") h.mealCd = MEAL_CD;
   const q = P(h.lane, h.z), col = kind === "meal" ? "125,211,252" : "196,181,253";
   if (v != null) float(q.x, q.y-78*q.s, "+" + v + (kind === "meal" ? " fish" : " heal"), kind === "meal" ? "#7dd3fc" : "#c4b5fd");
   fx.push({ type:"aura", x:q.x, y:q.y, s:q.s, life:.7, max:.7, col }); fx.push({ type:"glow", x:q.x, y:q.y-30*q.s, col, a:.1, life:.4, max:.4 }); h.lift = .1;
 }
+const MEAL_CD = 25;
 function emergency(h, dt) {
   h.mealCd -= dt; if (h.mealCd > 0 || h.hp <= 0) return;
   const lowHp = h.hp < h.max*.25, lowMp = !isBear(h) && (h.mp || 0) < (h.mpMax || 60)*.12;
   if (!lowHp && !lowMp) return;
   if (!canPay(h, "fish", 1)) return;
-  spend(h, "fish", 1); h.mealCd = 5; const v = Math.round(h.max*.35); h.hp = Math.min(h.max, h.hp + v); h.mp = Math.min(h.mpMax || 60, (h.mp || 0) + Math.round((h.mpMax || 60)*.5));
+  spend(h, "fish", 1); h.mealCd = MEAL_CD; const v = Math.round(h.max*.35); h.hp = Math.min(h.max, h.hp + v); h.mp = Math.min(h.mpMax || 60, (h.mp || 0) + Math.round((h.mpMax || 60)*.5));
   mealFx(h, "meal", v); pushEv(["m", h.id, "meal"]);
 }
 function powerFx(h, kind, tg) {
@@ -1141,7 +1167,8 @@ function followerStep(dt) {
   const engaged = mons.some(m => m.z >= ENG - .01);
   speed += ((engaged ? .1 : 1) - speed) * Math.min(1, dt*3); off = (off + dt*.28*speed) % 1;
   for (const h of party) h.lift *= .8;
-  for (const m of mons) { m.flash -= dt; m.shake *= .8; if (m.hitT > 0) m.hitT -= dt; if (m.ab) m.abEl = Math.min(m.abDur || 9, (m.abEl || 0) + dt); if (m.z < ENG) m.z = Math.min(ENG, m.z + dt*.2); }
+  if (chillT > 0) chillT -= dt; for (const h of party) { if (h.trap > 0) h.trap -= dt; if (h.psn > 0) h.psn -= dt; if (h.mealCd > 0) h.mealCd -= dt; }
+  for (const m of mons) { m.flash -= dt; m.shake *= .8; if (m.hitT > 0) m.hitT -= dt; if (m.inv > 0) m.inv -= dt; if (m.ab) m.abEl = Math.min(m.abDur || 9, (m.abEl || 0) + dt); if (m.z < ENG) m.z = Math.min(ENG, m.z + dt*.2); }
   for (const f of floats) { f.y -= 22*dt; f.life -= dt*1.1; } floats = floats.filter(f => f.life > 0);
   for (const e of fx) { if (e.delay > 0) e.delay -= dt; else e.life -= dt; } fx = fx.filter(e => e.life > 0);
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
@@ -1157,9 +1184,13 @@ function step(dt) {
   if (spawnIn > 0) { spawnIn -= dt; if (spawnIn <= 0) spawn(); } else if (!mons.length) spawn();
   for (const h of party) { h.lift *= .8; if (h.ghost || h.hp <= 0) continue;
     h.powCd -= dt; emergency(h, dt); h.hp = Math.min(h.max, h.hp + h.max*.004*dt); if (h.mpMax) h.mp = Math.min(h.mpMax, (h.mp == null ? h.mpMax : h.mp) + 1.6*(h.mpRegen || 1)*dt);
-    h.cd -= dt; if (h.cd <= 0) { h.cd = CL[h.cls].rate*(0.9+Math.random()*.2); act(h); } }
+    if (h.psn > 0) { h.psn -= dt; h.hp -= (h.psnD || 1)*dt; }
+    if (h.trap > 0) { h.trap -= dt; continue; }
+    h.cd -= dt*(chillT > 0 ? .5 : 1); if (h.cd <= 0) { h.cd = CL[h.cls].rate*(0.9+Math.random()*.2); act(h); } }
+  if (chillT > 0) chillT -= dt;
   for (const m of mons) {
     m.flash -= dt; m.shake *= .8; if (m.hitT > 0) m.hitT -= dt;
+    if (m.inv > 0) { m.inv -= dt; if (m.hp < m.invLast) m.hp += (m.invLast - m.hp)*.75; m.invLast = m.hp; }
     if (m.stun > 0) { if (m.ab && m.ab !== "roar") bossInterrupt(m); m.stun -= dt; continue; }
     if (m.z < ENG) { m.z = Math.min(ENG, m.z + dt*.2); continue; }
     if (isBossM(m) && bossAI(m, dt, liveParty())) continue;
@@ -1194,20 +1225,32 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 
-function drawBossGround() { // red danger zones on the ground while a boss winds up
+function drawBossGround() { // danger zones and status effects on the ground
   for (const m of mons) {
     if (!isBossM(m) || !m.ab || m.ab === "roar") continue;
-    const w = Math.min(1, (m.abEl || 0)/(m.abDur || 1)), pul = .6 + .4*Math.sin(t*14);
-    const marks = m.ab === "slam" ? party.filter(h => h.id === m.abTg && !h.ghost && h.hp > 0) : party.filter(h => !h.ghost && h.hp > 0);
+    const w = Math.min(1, (m.abEl || 0)/(m.abDur || 1)), pul = .6 + .4*Math.sin(t*14), z = ultIdx(), col = m.ab === "sp" ? BULT_COL[z] : "255,40,30";
+    const ids = (m.abTg || "").split(",").filter(Boolean);
+    const marks = m.ab === "ult" ? party.filter(h => !h.ghost && h.hp > 0) : party.filter(h => ids.indexOf(h.id) >= 0 && !h.ghost && h.hp > 0);
     for (const h of marks) {
       const q = P(h.lane, h.z), r = (m.ab === "slam" ? 40 : 30)*q.s;
-      ctx.save(); ctx.fillStyle = "rgba(255,40,30," + (.12 + .4*w*pul) + ")"; ctx.strokeStyle = "rgba(255,120,90," + (.5 + .4*pul) + ")"; ctx.lineWidth = 2;
+      ctx.save(); ctx.fillStyle = "rgba(" + col + "," + (.12 + .4*w*pul) + ")"; ctx.strokeStyle = "rgba(" + col + "," + (.5 + .4*pul) + ")"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(q.x, q.y + 6*q.s, r, r*.4, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(q.x, q.y + 6*q.s, r*(1 - w*.85), r*.4*(1 - w*.85), 0, 0, Math.PI*2); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.ellipse(q.x, q.y + 6*q.s, r*(1 - w*.85), r*.4*(1 - w*.85), 0, 0, Math.PI*2); ctx.stroke();
+      if (m.ab === "sp" && z === 4) { const fy = q.y - 20*q.s - (1 - w)*260*q.s; ctx.globalCompositeOperation = "lighter"; const g = ctx.createRadialGradient(q.x, fy, 1, q.x, fy, 22*q.s); g.addColorStop(0, "rgba(255,240,170,.95)"); g.addColorStop(.4, "rgba(255,120,30,.8)"); g.addColorStop(1, "rgba(255,60,0,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, fy, 22*q.s, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = "rgba(255,150,60,.55)"; ctx.lineWidth = 6*q.s; ctx.beginPath(); ctx.moveTo(q.x - 6*q.s, fy - 40*q.s); ctx.lineTo(q.x, fy); ctx.stroke(); }
+      ctx.restore();
     }
+    if (m.ab === "sp" && z === 3) { const q = P(m.lane, m.z); ctx.save(); ctx.strokeStyle = "rgba(160,215,255," + (.3 + .5*w) + ")"; ctx.lineWidth = 3; for (let k = 0; k < 3; k++) { const rr = ((w*1.4 + k/3) % 1)*130*q.s; ctx.beginPath(); ctx.ellipse(q.x, q.y + 4*q.s, rr, rr*.4, 0, 0, Math.PI*2); ctx.stroke(); } ctx.restore(); }
+  }
+  for (const h of party) {
+    if (h.ghost || h.hp <= 0) continue;
+    if (h.trap > 0) { const q = P(h.lane, h.z); ctx.save(); ctx.strokeStyle = "rgba(22,101,52,.95)"; ctx.lineWidth = 3*q.s; ctx.lineCap = "round";
+      for (let k = 0; k < 6; k++) { const a = k*1.05 + .3, bx = q.x + Math.cos(a)*26*q.s, by = q.y + 4*q.s + Math.sin(a)*8*q.s; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + Math.sin(k)*10*q.s, by - 22*q.s, q.x + Math.cos(a)*8*q.s, q.y - 44*q.s - k*2*q.s); ctx.stroke(); }
+      ctx.restore(); }
+    if (h.psn > 0) { const q = P(h.lane, h.z); ctx.save(); for (let k = 0; k < 4; k++) { const f = (t*.9 + k*.27) % 1; ctx.fillStyle = "rgba(163,230,53," + (1 - f)*.8 + ")"; ctx.beginPath(); ctx.arc(q.x + Math.sin(k*2 + t*3)*14*q.s, q.y - 10*q.s - f*50*q.s, 3*q.s, 0, Math.PI*2); ctx.fill(); } ctx.restore(); }
   }
 }
 function drawBossHud() {
+  if (chillT > 0) { ctx.save(); ctx.fillStyle = "rgba(120,190,255," + Math.min(.16, chillT*.05) + ")"; ctx.fillRect(0, 0, W, H); ctx.restore(); }
   let m = null; for (const o of mons) if (isBossM(o) && o.z > .15) { m = o; break; }
   if (!m) return;
   if (m.ab === "ult") { // the whole scene darkens and glowing meteors fall
@@ -1222,19 +1265,19 @@ function drawBossHud() {
   const bx = 10, bw = W - 52, by = 98, f = Math.max(0, m.hp/m.max);
   ctx.save(); ctx.fillStyle = "rgba(10,6,4,.72)"; ctx.fillRect(bx - 1, by - 1, bw + 2, 15);
   const g = ctx.createLinearGradient(0, by, 0, by + 13); g.addColorStop(0, m.enr ? "#fb7185" : "#fb923c"); g.addColorStop(1, m.enr ? "#be123c" : "#c2410c"); ctx.fillStyle = g; ctx.fillRect(bx, by, bw*f, 13);
-  ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 1; for (const q of ((m.epic || m.patch) ? [.75,.5,.4] : [.5,.3])) { ctx.beginPath(); ctx.moveTo(bx + bw*q, by); ctx.lineTo(bx + bw*q, by + 13); ctx.stroke(); }
+  ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 1; for (const q of ((m.epic || m.patch) ? [.75,.5] : [.5])) { ctx.beginPath(); ctx.moveTo(bx + bw*q, by); ctx.lineTo(bx + bw*q, by + 13); ctx.stroke(); }
   ctx.font = "bold 9.5px system-ui"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,6,4,.9)"; ctx.fillStyle = "#fff";
-  const nm = m.patch ? m.name : m.epic ? "EPIC · " + m.name : "BOSS · STAGE " + stage, lb = nm + (m.enr ? " · ENRAGED" : "");
+  const nm = m.patch ? m.name : m.epic ? "EPIC · " + m.name : "BOSS · STAGE " + stage, lb = nm + (m.enr ? " · PHASE 2" : "");
   ctx.strokeText(lb, bx + bw/2, by + 10); ctx.fillText(lb, bx + bw/2, by + 10);
-  if (m.ab) {
-    const w = Math.min(1, (m.abEl || 0)/(m.abDur || 1)), cy = by + 18, nmc = m.ab === "slam" ? "CRUSHING SLAM" : m.ab === "ult" ? ULT_NAME[ultIdx()] : (m.k2 === "enrage" ? "ENRAGING" : "SUMMONING");
-    ctx.fillStyle = "rgba(10,6,4,.72)"; ctx.fillRect(bx - 1, cy - 1, bw + 2, 13); ctx.fillStyle = m.ab === "ult" ? "#e879f9" : m.ab === "slam" ? "#facc15" : "#fca5a5"; ctx.fillRect(bx, cy, bw*w, 11);
-    ctx.font = "bold 9px system-ui"; ctx.strokeText(nmc + (m.ab !== "roar" ? " · tank stomp interrupts" : ""), bx + bw/2, cy + 9); ctx.fillText(nmc + (m.ab !== "roar" ? " · tank stomp interrupts" : ""), bx + bw/2, cy + 9);
-  }
+  let cl = null;
+  if (m.ab) { const w = Math.min(1, (m.abEl || 0)/(m.abDur || 1)); cl = { w, c:m.ab === "ult" ? "#e879f9" : m.ab === "slam" ? "#facc15" : m.ab === "sp" ? "rgb(" + BULT_COL[ultIdx()] + ")" : "#fca5a5", n:m.ab === "slam" ? "CRUSHING SLAM" : m.ab === "ult" ? ULT_NAME[ultIdx()] : m.ab === "sp" ? SP_NAME[ultIdx()] : (m.k2 === "phase2" ? "PHASE 2" : "SUMMONING"), i:m.ab !== "roar" }; }
+  else if (m.inv > 0) cl = { w:m.inv/6, c:"#cbd5e1", n:"VANISHED · hits mostly miss", i:false };
+  if (cl) { const cy = by + 18; ctx.fillStyle = "rgba(10,6,4,.72)"; ctx.fillRect(bx - 1, cy - 1, bw + 2, 13); ctx.fillStyle = cl.c; ctx.fillRect(bx, cy, bw*Math.min(1, cl.w), 11);
+    ctx.font = "bold 9px system-ui"; const tx = cl.n + (cl.i ? " · tank stomp interrupts" : ""); ctx.strokeText(tx, bx + bw/2, cy + 9); ctx.fillText(tx, bx + bw/2, cy + 9); }
   ctx.restore();
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v40 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v41 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -1243,6 +1286,7 @@ function draw() {
   for (const o of FL) { const z = ((o.ph + off*.9) % 1); items.push({ z, f:() => drawFlower(o) }); }
   for (const m of mons) if (m.z > .02) items.push({ z:m.z, f:() => drawMon(m, P(m.lane, m.z)) });
   for (const h of party) items.push({ z:h.z, f:() => drawHero(h, P(h.lane, h.z)) });
+  { const mh = party.find(q => q.id === myId()), fb = $("fishBox"); if (fb) fb.style.setProperty("--cd", (mh && mh.mealCd > 0 ? Math.min(1, mh.mealCd/MEAL_CD) : 0).toFixed(3)); }
   drawGroundGlow(); try { drawBossGround(); } catch (e) {}
   labelQ = []; items.sort((a,b) => a.z - b.z); for (const it of items) it.f();
   ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,6,4,.75)"; ctx.fillStyle = "#f3e9d7";

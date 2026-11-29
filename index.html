@@ -117,6 +117,11 @@
   <h3 id="spH">Spirit animal</h3>
   <div class="sec" id="spiritRow"><div class="seg" id="spirits"></div></div>
   <div class="hint" id="syn" style="color:#fde68a"></div>
+  <h3 style="margin-top:16px">Hero code</h3>
+  <div class="hint" style="margin:0 0 6px">Your hero is saved on this phone. Copy this code to play the same hero on another phone or browser.</div>
+  <div class="seg" style="padding:4px"><input id="hcode" readonly style="flex:1;min-width:0;background:transparent;border:0;color:var(--text);font:12px monospace;padding:6px"><button id="hcopy" style="flex:none;padding:8px 12px">Copy</button></div>
+  <div class="seg" style="padding:4px;margin-top:8px"><input id="hin" placeholder="Paste a hero code" style="flex:1;min-width:0;background:transparent;border:0;color:var(--text);font:12px monospace;padding:6px"><button id="hrestore" style="flex:none;padding:8px 12px">Restore</button></div>
+  <div class="hint" id="hmsg"></div>
 </div>
 <div class="pn bottom" id="pAway"><div class="grab"></div>
   <h3>While you're away</h3>
@@ -862,7 +867,7 @@ function step(dt) {
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
 }
 function draw() {
-  { const ve = $("ver"); if (ve) ve.textContent = "v5 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
+  { const ve = $("ver"); if (ve) ve.textContent = "v6 " + cv.clientWidth + "x" + cv.clientHeight + " / " + cv.width + "x" + cv.height; }
   { const d = window.devicePixelRatio || 1; if (cv.width !== Math.round(cv.clientWidth*d) || cv.height !== Math.round(cv.clientHeight*d)) fit(); }
   ctx.save(); if (camShake > .05) { ctx.translate((Math.random()-.5)*camShake, (Math.random()-.5)*camShake); camShake *= .85; } else camShake = 0;
   drawBg();
@@ -947,18 +952,27 @@ function render(state) {
   }
   $("err").textContent = "";
 }
+$("hcopy").onclick = async () => { const v = $("hcode").value; try { await navigator.clipboard.writeText(v); $("hmsg").textContent = "Copied. Keep it somewhere safe."; } catch (e) { $("hcode").select(); $("hmsg").textContent = "Select and copy the code above."; } };
+$("hrestore").onclick = async () => { const c = parseHeroCode($("hin").value); if (!c) { $("hmsg").textContent = "That code does not look right."; return; } try { await rpc("idle_get_player", { p_id:c.id, p_secret:c.secret }); const j = JSON.stringify(c); try { localStorage.setItem(LS, j); } catch (e) {} try { document.cookie = "idle_hero=" + encodeURIComponent(j) + "; max-age=31536000; path=/; SameSite=Lax"; } catch (e) {} await idbSet("creds", c); $("hmsg").textContent = "Hero restored. Loading..."; location.reload(); } catch (e) { $("hmsg").textContent = "No hero found for that code."; } };
 async function guard(fn) { try { render(await fn()); } catch (e) { $("err").textContent = e.message; } }
+function idbOpen() { return new Promise((res, rej) => { try { const r = indexedDB.open("patchnotez", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
+async function idbSet(k, v) { try { const db = await idbOpen(); await new Promise(r => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = r; tx.onerror = r; }); } catch (e) {} }
+async function idbGet(k) { try { const db = await idbOpen(); return await new Promise(r => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); } catch (e) { return null; } }
+function heroCode(c) { return "PN-" + btoa(JSON.stringify({ id:c.id, secret:c.secret })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function parseHeroCode(t) { try { t = (t || "").trim().replace(/^PN-/, "").replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; const o = JSON.parse(atob(t)); return o && o.id && (o.secret || o.sec) ? { id:o.id, secret:o.secret || o.sec } : null; } catch (e) { return null; } }
 async function start() {
   creds = null;
   try { creds = JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) {}
   if (!creds) { try { const m = document.cookie.match(/(?:^|; )idle_hero=([^;]+)/); if (m) creds = JSON.parse(decodeURIComponent(m[1])); } catch (e) {} }
+  if (!creds) { const v = await idbGet("creds"); if (v && v.id) creds = v; }
   if (!creds) { try { const m = location.hash.match(/hero=([^&]+)/); if (m) creds = JSON.parse(decodeURIComponent(m[1])); } catch (e) {} }
   try {
     if (!creds) { const secret = randomSecret(); const g = await rpc("idle_create_guest", { p_secret:secret, p_class:"auto" }); creds = { id:g.id, secret }; }
     if (creds) { const j = JSON.stringify(creds);
       try { localStorage.setItem(LS, j); } catch (e) {}
       try { document.cookie = "idle_hero=" + encodeURIComponent(j) + "; max-age=31536000; path=/; SameSite=Lax"; } catch (e) {}
-      try { history.replaceState(null, "", "#hero=" + encodeURIComponent(j)); } catch (e) {} }
+      try { history.replaceState(null, "", "#hero=" + encodeURIComponent(j)); } catch (e) {}
+      idbSet("creds", creds); const hc = $("hcode"); if (hc) hc.value = heroCode(creds); }
     render(await rpc("idle_get_player", { p_id:creds.id, p_secret:creds.secret }));
     buildParty(true); pollMates();
   } catch (e) { $("pname").textContent = "Couldn't load"; $("err").textContent = e.message; }
